@@ -1,0 +1,8 @@
+{
+  "name": "B-DNA Double Helix Explorer",
+  "description": "Biologically and stereochemically accurate 3D animated human B-DNA double helix featuring deoxyribose sugars, purine and pyrimidine base pairs, phosphodiester and Watson-Crick hydrogen bonds, and multi-layer structural inspection.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
