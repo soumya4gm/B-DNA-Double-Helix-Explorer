@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import {
   BASE_METADATA,
   COMPLEMENTARY_BASE,
   computeBasePair,
   type GeneLocus,
+  type PhosphodiesterLinkageSpec,
 } from '../dna/chemistry';
 import {
   BASE_ANATOMY_SPECS,
@@ -43,21 +44,71 @@ import {
   type DnaHelicalFormId,
   type GrooveTopicId,
 } from '../dna/grooveEducation';
+import {
+  getNextFocusableIndex,
+  getNextTabIndex,
+  type ExplorerViewId,
+} from '../dna/keyboardAccessibility';
 import { BasePairAnatomySvg } from './BasePairAnatomySvg';
 import { DeoxyriboseDiagram } from './DeoxyriboseDiagram';
 import { GrooveExplorerDiagram } from './GrooveExplorerDiagram';
 import { HelicalFormsDiagram } from './HelicalFormsDiagram';
+import { QuizAssessmentPanel } from './QuizAssessmentPanel';
 import { ReplicationForkDiagram } from './ReplicationForkDiagram';
 
-type InspectorView = 'basePair' | 'sugarBackbone' | 'polarityReplication' | 'groovesForms';
+type InspectorView = ExplorerViewId;
 
 interface MbbsInspectorDrawerProps {
   open: boolean;
+  activeView?: InspectorView;
+  onChangeView?: (view: InspectorView) => void;
   locus: GeneLocus;
   selectedBpIndex: number;
   onSelectBpIndex: (index: number) => void;
+  onInspectPhosphodiester?: (linkage: PhosphodiesterLinkageSpec) => void;
   onClose: () => void;
   dockCollapsed?: boolean;
+}
+
+const EXPLORER_TABS: Array<{
+  id: InspectorView;
+  label: string;
+  testId: string;
+  fullSpan?: boolean;
+}> = [
+  { id: 'basePair', label: 'Base Pair', testId: 'inspector-tab-base-pair' },
+  { id: 'sugarBackbone', label: 'Sugar & Backbone', testId: 'inspector-tab-sugar-backbone' },
+  {
+    id: 'polarityReplication',
+    label: 'Polarity & Replication',
+    testId: 'inspector-tab-polarity-replication',
+  },
+  { id: 'groovesForms', label: 'Grooves & DNA Forms', testId: 'inspector-tab-grooves-forms' },
+  {
+    id: 'quizAssessment',
+    label: 'Quiz & Assessment',
+    testId: 'inspector-tab-quiz-assessment',
+    fullSpan: true,
+  },
+];
+
+const FOCUSABLE_IN_DIALOG_SELECTOR = [
+  'button:not([disabled]):not([tabindex="-1"])',
+  'a[href]:not([tabindex="-1"])',
+  'input:not([disabled]):not([tabindex="-1"])',
+  'select:not([disabled]):not([tabindex="-1"])',
+  'textarea:not([disabled]):not([tabindex="-1"])',
+  '[role="button"]:not([tabindex="-1"])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');
+
+function getVisibleFocusableElements(container: HTMLElement): Array<HTMLElement | SVGElement> {
+  return Array.from(container.querySelectorAll<HTMLElement | SVGElement>(FOCUSABLE_IN_DIALOG_SELECTOR)).filter(
+    (el) =>
+      el.getAttribute('tabindex') !== '-1' &&
+      el.getClientRects().length > 0 &&
+      getComputedStyle(el).visibility !== 'hidden',
+  );
 }
 
 const BASE_TEXT_ACCENT: Record<'A' | 'T' | 'G' | 'C', string> = {
@@ -69,13 +120,31 @@ const BASE_TEXT_ACCENT: Record<'A' | 'T' | 'G' | 'C', string> = {
 
 export function MbbsInspectorDrawer({
   open,
+  activeView: controlledActiveView,
+  onChangeView,
   locus,
   selectedBpIndex,
   onSelectBpIndex,
+  onInspectPhosphodiester,
   onClose,
   dockCollapsed = true,
 }: MbbsInspectorDrawerProps) {
-  const [activeView, setActiveView] = useState<InspectorView>('basePair');
+  const [internalActiveView, setInternalActiveView] = useState<InspectorView>('basePair');
+  const activeView = controlledActiveView ?? internalActiveView;
+  const setActiveView = (next: InspectorView) => {
+    if (onChangeView) {
+      onChangeView(next);
+    } else {
+      setInternalActiveView(next);
+    }
+  };
+
+  const drawerRef = useRef<HTMLElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const wasOpenRef = useRef<boolean>(false);
+  const tabRefs = useRef<Partial<Record<InspectorView, HTMLButtonElement | null>>>({});
+
   const [activeReplicationTopic, setActiveReplicationTopic] =
     useState<ReplicationTopicId>('polarity');
   const [activeGroove, setActiveGroove] = useState<GrooveTopicId>('major');
@@ -96,6 +165,21 @@ export function MbbsInspectorDrawer({
     [locus],
   );
 
+  useEffect(() => {
+    if (!wasOpenRef.current && open) {
+      previousFocusRef.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      closeButtonRef.current?.focus({ preventScroll: true });
+    } else if (wasOpenRef.current && !open) {
+      const prev = previousFocusRef.current;
+      previousFocusRef.current = null;
+      if (prev && prev.isConnected) {
+        prev.focus({ preventScroll: true });
+      }
+    }
+    wasOpenRef.current = open;
+  }, [open]);
+
   if (!open) return null;
 
   const strandBBase = COMPLEMENTARY_BASE[strandABase];
@@ -106,137 +190,163 @@ export function MbbsInspectorDrawer({
   const hSymbol = metaA.hBonds === 3 ? '≡' : '=';
 
   const mobileMaxHeight = dockCollapsed
-    ? 'max-h-[calc(100dvh-216px)]'
-    : 'max-h-[calc(100dvh-536px)] sm:max-h-[calc(100dvh-436px)]';
+    ? 'max-h-[calc(100dvh-188px)] sm:max-h-[calc(100dvh-236px)]'
+    : 'max-h-[calc(100dvh-348px)] sm:max-h-[calc(100dvh-436px)]';
 
   return (
     <section
+      ref={drawerRef}
       role="dialog"
-      aria-label="MBBS interactive base pair inspector"
+      aria-modal="true"
+      aria-labelledby="dna-explorer-dialog-title"
+      aria-describedby="dna-explorer-dialog-description"
       data-testid="mbbs-inspector-drawer"
       data-bp-index={safeIndex + 1}
       data-locus={locus.id}
-      className={`fixed left-1/2 top-[116px] z-30 w-[min(392px,calc(100vw-24px))] -translate-x-1/2 ${mobileMaxHeight} overflow-y-auto rounded-xl border border-[#253B63] bg-[#0B1426] p-4 text-slate-200 shadow-2xl lg:left-6 lg:top-[128px] lg:w-[372px] lg:translate-x-0 lg:max-h-[calc(100dvh-176px)]`}
+      onKeyDown={(e) => {
+        if (e.key !== 'Tab' || !drawerRef.current) return;
+        const focusables = getVisibleFocusableElements(drawerRef.current);
+        const currentIdx = focusables.indexOf(document.activeElement as HTMLElement | SVGElement);
+        const nextIdx = getNextFocusableIndex(currentIdx, focusables.length, e.shiftKey);
+        if (nextIdx !== null) {
+          e.preventDefault();
+          (focusables[nextIdx] as HTMLElement).focus();
+        }
+      }}
+      className={`fixed left-1/2 top-[86px] sm:top-[152px] z-30 flex flex-col w-[min(392px,calc(100vw-24px))] -translate-x-1/2 ${mobileMaxHeight} overflow-hidden rounded-xl border border-[#253B63] bg-[#0B1426] text-slate-200 shadow-2xl lg:left-6 lg:top-[160px] lg:w-[372px] lg:translate-x-0 lg:max-h-[calc(100dvh-208px)]`}
     >
-      {/* Header + BP stepping */}
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-sm font-semibold tracking-tight text-slate-100">
-              Base Pair Explorer
-            </h2>
-            <span className="font-mono text-[11px] tabular-nums text-[#56D9F0]">
-              BP {String(safeIndex + 1).padStart(2, '0')}/{locus.sequence5to3.length}
-            </span>
+      {/* Pinned Header + Navigation Tabs */}
+      <div className="shrink-0 border-b border-[#1E3152]/80 bg-[#0B1426] px-3 pt-2.5 pb-2 sm:px-4 sm:pt-3.5 sm:pb-2.5">
+        {/* Header + BP stepping */}
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0 select-text">
+            <div className="flex items-baseline gap-1.5">
+              <h2
+                id="dna-explorer-dialog-title"
+                className="text-[13px] sm:text-sm font-semibold tracking-tight text-slate-100 whitespace-nowrap"
+              >
+                DNA Learning Explorer
+              </h2>
+              {activeView !== 'quizAssessment' && (
+                <span className="font-mono text-[10.5px] sm:text-[11px] tabular-nums text-[#56D9F0] whitespace-nowrap">
+                  BP {String(safeIndex + 1).padStart(2, '0')}/{locus.sequence5to3.length}
+                </span>
+              )}
+            </div>
+            {activeView === 'quizAssessment' ? (
+              <p
+                id="dna-explorer-dialog-description"
+                className="mt-0.5 text-[11px] sm:text-xs text-slate-300 whitespace-nowrap"
+              >
+                5 Topics · 20 Questions · Interactive Review
+              </p>
+            ) : (
+              <p
+                id="dna-explorer-dialog-description"
+                className="mt-0.5 text-[11px] sm:text-xs text-slate-300 whitespace-nowrap"
+              >
+                <span className={BASE_TEXT_ACCENT[strandABase]}>{metaA.name} ({strandABase})</span>{' '}
+                <span className="font-mono text-cyan-300">{hSymbol}</span>{' '}
+                <span className={BASE_TEXT_ACCENT[strandBBase]}>{metaB.name} ({strandBBase})</span>
+                <span className="text-slate-400"> · {metaA.hBonds} H-bonds</span>
+              </p>
+            )}
           </div>
-          <p className="mt-0.5 text-xs text-slate-300 whitespace-nowrap">
-            <span className={BASE_TEXT_ACCENT[strandABase]}>{metaA.name} ({strandABase})</span>{' '}
-            <span className="font-mono text-cyan-300">{hSymbol}</span>{' '}
-            <span className={BASE_TEXT_ACCENT[strandBBase]}>{metaB.name} ({strandBBase})</span>
-            <span className="text-slate-400"> · {metaA.hBonds} H-bonds</span>
-          </p>
+
+          <div className="flex items-center gap-1 shrink-0 select-none">
+            {activeView !== 'quizAssessment' && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onSelectBpIndex(Math.max(0, safeIndex - 1))}
+                  disabled={safeIndex === 0}
+                  aria-label="Previous base pair"
+                  className="inline-flex h-11 w-11 sm:h-7 sm:w-7 items-center justify-center rounded-md border border-[#253B63] bg-[#101B30] text-slate-300 hover:bg-[#162542] hover:text-white disabled:opacity-40 disabled:pointer-events-none transition-colors select-none focus-visible:outline-2 focus-visible:outline-[#56D9F0]"
+                >
+                  <ChevronLeft className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onSelectBpIndex(Math.min(locus.sequence5to3.length - 1, safeIndex + 1))}
+                  disabled={safeIndex >= locus.sequence5to3.length - 1}
+                  aria-label="Next base pair"
+                  className="inline-flex h-11 w-11 sm:h-7 sm:w-7 items-center justify-center rounded-md border border-[#253B63] bg-[#101B30] text-slate-300 hover:bg-[#162542] hover:text-white disabled:opacity-40 disabled:pointer-events-none transition-colors select-none focus-visible:outline-2 focus-visible:outline-[#56D9F0]"
+                >
+                  <ChevronRight className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+                </button>
+              </>
+            )}
+            <button
+              ref={closeButtonRef}
+              type="button"
+              onClick={onClose}
+              aria-label="Close DNA Learning Explorer"
+              className="inline-flex h-11 w-11 sm:h-7 sm:w-7 items-center justify-center rounded-md border border-[#253B63] bg-[#101B30] text-slate-300 hover:bg-[#162542] hover:text-white transition-colors select-none focus-visible:outline-2 focus-visible:outline-[#56D9F0]"
+            >
+              <X className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
-        <div className="flex items-center gap-1 shrink-0">
-          <button
-            type="button"
-            onClick={() => onSelectBpIndex(Math.max(0, safeIndex - 1))}
-            disabled={safeIndex === 0}
-            aria-label="Previous base pair"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#253B63] bg-[#101B30] text-slate-300 hover:bg-[#162542] hover:text-white disabled:opacity-40 disabled:pointer-events-none transition-colors focus-visible:outline-2 focus-visible:outline-[#56D9F0]"
-          >
-            <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            onClick={() => onSelectBpIndex(Math.min(locus.sequence5to3.length - 1, safeIndex + 1))}
-            disabled={safeIndex >= locus.sequence5to3.length - 1}
-            aria-label="Next base pair"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#253B63] bg-[#101B30] text-slate-300 hover:bg-[#162542] hover:text-white disabled:opacity-40 disabled:pointer-events-none transition-colors focus-visible:outline-2 focus-visible:outline-[#56D9F0]"
-          >
-            <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close base pair explorer"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#253B63] bg-[#101B30] text-slate-300 hover:bg-[#162542] hover:text-white transition-colors focus-visible:outline-2 focus-visible:outline-[#56D9F0]"
-          >
-            <X className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
+        {/* View Switcher: Base Pair | Sugar & Backbone | Polarity & Replication | Grooves & DNA Forms | Quiz & Assessment */}
+        <div
+          role="tablist"
+          aria-label="DNA Learning Explorer sections"
+          className="mt-2.5 grid grid-cols-2 gap-1 rounded-lg border border-[#1E3152] bg-[#071426]/90 p-1 select-none"
+        >
+          {EXPLORER_TABS.map((tab, idx) => {
+            const isSelected = activeView === tab.id;
+            return (
+              <button
+                key={tab.id}
+                ref={(el) => {
+                  tabRefs.current[tab.id] = el;
+                }}
+                id={`explorer-tab-${tab.id}`}
+                type="button"
+                role="tab"
+                data-testid={tab.testId}
+                aria-selected={isSelected}
+                aria-controls={`explorer-panel-${tab.id}`}
+                tabIndex={isSelected ? 0 : -1}
+                onClick={() => setActiveView(tab.id)}
+                onKeyDown={(e) => {
+                  const nextIdx = getNextTabIndex(idx, e.key, EXPLORER_TABS.length);
+                  if (nextIdx === null) return;
+                  e.preventDefault();
+                  const nextTab = EXPLORER_TABS[nextIdx];
+                  setActiveView(nextTab.id);
+                  tabRefs.current[nextTab.id]?.focus();
+                }}
+                className={`${tab.fullSpan ? 'col-span-2 ' : ''}min-h-[44px] sm:min-h-0 rounded-md px-2 py-2 sm:py-1.5 text-[11px] font-medium whitespace-nowrap transition-colors select-none focus-visible:outline-2 focus-visible:outline-[#56D9F0] ${
+                  isSelected
+                    ? 'bg-[#56D9F0]/16 text-[#7CE4F5] border border-[#56D9F0]/40'
+                    : tab.fullSpan
+                      ? 'text-slate-300 hover:text-slate-100 border border-[#1E3152]/70 bg-[#0B1426]/60'
+                      : 'text-slate-400 hover:text-slate-100 border border-transparent'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* View Switcher: Base Pair | Sugar & Backbone | Polarity & Replication | Grooves & DNA Forms */}
+      {/* Independent Scrollable Reading Body */}
       <div
-        role="tablist"
-        aria-label="MBBS explorer sections"
-        className="mt-2.5 grid grid-cols-2 gap-1 rounded-lg border border-[#1E3152] bg-[#071426]/90 p-1"
+        role="tabpanel"
+        id={`explorer-panel-${activeView}`}
+        aria-labelledby={`explorer-tab-${activeView}`}
+        data-testid="explorer-scroll-body"
+        className="flex-1 min-h-0 overflow-y-auto px-3.5 pb-4 pt-3 sm:px-4 select-text"
       >
-        <button
-          type="button"
-          role="tab"
-          data-testid="inspector-tab-base-pair"
-          aria-selected={activeView === 'basePair'}
-          onClick={() => setActiveView('basePair')}
-          className={`rounded-md px-2 py-1.5 text-[10.5px] sm:text-[11px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-[#56D9F0] ${
-            activeView === 'basePair'
-              ? 'bg-[#56D9F0]/16 text-[#7CE4F5] border border-[#56D9F0]/40'
-              : 'text-slate-400 hover:text-slate-100 border border-transparent'
-          }`}
-        >
-          Base Pair
-        </button>
-        <button
-          type="button"
-          role="tab"
-          data-testid="inspector-tab-sugar-backbone"
-          aria-selected={activeView === 'sugarBackbone'}
-          onClick={() => setActiveView('sugarBackbone')}
-          className={`rounded-md px-2 py-1.5 text-[10.5px] sm:text-[11px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-[#56D9F0] ${
-            activeView === 'sugarBackbone'
-              ? 'bg-[#56D9F0]/16 text-[#7CE4F5] border border-[#56D9F0]/40'
-              : 'text-slate-400 hover:text-slate-100 border border-transparent'
-          }`}
-        >
-          Sugar &amp; Backbone
-        </button>
-        <button
-          type="button"
-          role="tab"
-          data-testid="inspector-tab-polarity-replication"
-          aria-selected={activeView === 'polarityReplication'}
-          onClick={() => setActiveView('polarityReplication')}
-          className={`rounded-md px-2 py-1.5 text-[10.5px] sm:text-[11px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-[#56D9F0] ${
-            activeView === 'polarityReplication'
-              ? 'bg-[#56D9F0]/16 text-[#7CE4F5] border border-[#56D9F0]/40'
-              : 'text-slate-400 hover:text-slate-100 border border-transparent'
-          }`}
-        >
-          Polarity &amp; Replication
-        </button>
-        <button
-          type="button"
-          role="tab"
-          data-testid="inspector-tab-grooves-forms"
-          aria-selected={activeView === 'groovesForms'}
-          onClick={() => setActiveView('groovesForms')}
-          className={`rounded-md px-2 py-1.5 text-[10.5px] sm:text-[11px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-[#56D9F0] ${
-            activeView === 'groovesForms'
-              ? 'bg-[#56D9F0]/16 text-[#7CE4F5] border border-[#56D9F0]/40'
-              : 'text-slate-400 hover:text-slate-100 border border-transparent'
-          }`}
-        >
-          Grooves &amp; DNA Forms
-        </button>
-      </div>
-
       {activeView === 'basePair' ? (
         <>
       {/* A. Base Identity */}
       <div
         data-testid="bp-identity-section"
-        className="mt-3 pt-3 border-t border-[#1E3152]/80 grid grid-cols-2 gap-2.5 text-xs"
+        className="grid grid-cols-2 gap-2.5 text-xs select-text"
       >
         <div className="rounded-lg border border-[#E2A83E]/35 bg-[#071426]/85 p-2.5">
           <div className="font-mono text-[10px] text-[#FCD34D]">Strand A (5′ → 3′)</div>
@@ -374,7 +484,7 @@ export function MbbsInspectorDrawer({
       >
         <div>
           <h3 className="text-xs font-semibold text-slate-100">
-            MBBS Notes: Chargaff&apos;s Rules &amp; Melting Temperature (Tm)
+            Key Learning Points: Chargaff&apos;s Rules &amp; Melting Temperature (Tm)
           </h3>
           <ul className="mt-1 space-y-1 list-disc pl-4 text-slate-300">
             <li>
@@ -419,9 +529,9 @@ export function MbbsInspectorDrawer({
       </div>
         </>
       ) : activeView === 'sugarBackbone' ? (
-        <div data-testid="sugar-backbone-view" className="mt-3 space-y-3">
+        <div data-testid="sugar-backbone-view" className="space-y-3 select-text">
           {/* 1. Interactive 2D Deoxyribose Diagram */}
-          <div className="pt-3 border-t border-[#1E3152]/80 space-y-2">
+          <div className="space-y-2">
             <div className="flex items-baseline justify-between gap-2">
               <h3 className="text-xs font-semibold text-slate-100">
                 β-D-2′-Deoxyribose Anatomy
@@ -540,6 +650,18 @@ export function MbbsInspectorDrawer({
                 Live Stage 7D measurements (click any 3′–O–P linkage on the 3D helix to highlight
                 atoms and inspect details).
               </p>
+              {onInspectPhosphodiester && (
+                <button
+                  type="button"
+                  data-testid="sugar-inspect-phosphodiester-button"
+                  onClick={() => onInspectPhosphodiester(sampleLinkage)}
+                  className="w-full min-h-[44px] sm:min-h-0 rounded-md border border-[#56D9F0]/45 bg-[#56D9F0]/12 px-2.5 py-2 sm:py-1.5 text-[11px] sm:text-[10.5px] font-medium text-[#7CE4F5] hover:bg-[#56D9F0]/20 transition-colors select-none focus-visible:outline-2 focus-visible:outline-[#56D9F0]"
+                >
+                  Inspect 3′–O–P Linkage Guide (nt{' '}
+                  {String(sampleLinkage.upstreamBpNumber).padStart(2, '0')}→
+                  {String(sampleLinkage.downstreamBpNumber).padStart(2, '0')})
+                </button>
+              )}
             </div>
 
             <ul className="space-y-1 list-disc pl-4">
@@ -567,7 +689,7 @@ export function MbbsInspectorDrawer({
             data-testid="mbbs-sugar-exam-notes"
             className="pt-3 border-t border-[#1E3152]/80 space-y-1.5"
           >
-            <h3 className="text-xs font-semibold text-slate-100">MBBS Examination Notes</h3>
+            <h3 className="text-xs font-semibold text-slate-100">Key Learning Points</h3>
             <ol className="space-y-1 list-decimal pl-4 text-[11px] leading-relaxed text-slate-300">
               {MBBS_SUGAR_BACKBONE_NOTES.map((note) => (
                 <li key={note}>{note}</li>
@@ -576,9 +698,9 @@ export function MbbsInspectorDrawer({
           </div>
         </div>
       ) : activeView === 'polarityReplication' ? (
-        <div data-testid="polarity-replication-view" className="mt-3 space-y-3">
+        <div data-testid="polarity-replication-view" className="space-y-3 select-text">
           {/* 1. Interactive Replication Fork Schematic */}
-          <div className="pt-3 border-t border-[#1E3152]/80 space-y-2">
+          <div className="space-y-2">
             <div className="flex items-baseline justify-between gap-2">
               <h3 className="text-xs font-semibold text-slate-100">
                 Antiparallel Polarity &amp; Replication Fork
@@ -596,7 +718,7 @@ export function MbbsInspectorDrawer({
             <div
               role="group"
               aria-label="Select DNA replication topic"
-              className="flex flex-wrap gap-1.5"
+              className="flex flex-wrap gap-1.5 select-none"
             >
               {REPLICATION_TOPIC_ORDER.map((topicId) => {
                 const spec = REPLICATION_TOPICS[topicId];
@@ -608,7 +730,7 @@ export function MbbsInspectorDrawer({
                     data-testid={`replication-topic-btn-${topicId}`}
                     aria-pressed={isSelected}
                     onClick={() => setActiveReplicationTopic(topicId)}
-                    className={`rounded-md border px-2.5 py-1 text-[10.5px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-[#56D9F0] ${
+                    className={`min-h-[44px] sm:min-h-0 rounded-md border px-3 py-2 sm:px-2.5 sm:py-1 text-[11px] sm:text-[10.5px] font-medium transition-colors select-none focus-visible:outline-2 focus-visible:outline-[#56D9F0] ${
                       isSelected
                         ? 'border-[#56D9F0]/70 bg-[#56D9F0]/18 text-[#7CE4F5]'
                         : 'border-[#1E3152] bg-[#071426]/85 text-slate-300 hover:border-[#2C4773] hover:text-white'
@@ -643,7 +765,7 @@ export function MbbsInspectorDrawer({
                 ))}
               </ul>
               <p className="rounded border border-[#1E3152] bg-[#071426]/90 px-2 py-1.5 text-[10.5px] text-amber-200">
-                <strong className="font-mono text-[10px] text-[#FCD34D]">MBBS Pearl: </strong>
+                <strong className="font-mono text-[10px] text-[#FCD34D]">Key Insight: </strong>
                 {REPLICATION_TOPICS[activeReplicationTopic].examPearl}
               </p>
             </div>
@@ -754,7 +876,7 @@ export function MbbsInspectorDrawer({
             data-testid="mbbs-replication-exam-notes"
             className="pt-3 border-t border-[#1E3152]/80 space-y-1.5"
           >
-            <h3 className="text-xs font-semibold text-slate-100">MBBS Examination Notes</h3>
+            <h3 className="text-xs font-semibold text-slate-100">Key Learning Points</h3>
             <ol className="space-y-1 list-decimal pl-4 text-[11px] leading-relaxed text-slate-300">
               {MBBS_REPLICATION_EXAM_NOTES.map((note) => (
                 <li key={note}>{note}</li>
@@ -762,12 +884,12 @@ export function MbbsInspectorDrawer({
             </ol>
           </div>
         </div>
-      ) : (
-        <div data-testid="grooves-forms-view" className="mt-3 space-y-3">
+      ) : activeView === 'groovesForms' ? (
+        <div data-testid="grooves-forms-view" className="space-y-3 select-text">
           {/* SECTION 1 — GROOVE EXPLORER */}
           <div
             data-testid="groove-explorer-section"
-            className="pt-3 border-t border-[#1E3152]/80 space-y-2.5"
+            className="space-y-2.5"
           >
             <div className="flex items-baseline justify-between gap-2">
               <h3 className="text-xs font-semibold text-slate-100">
@@ -787,7 +909,7 @@ export function MbbsInspectorDrawer({
             <div
               role="group"
               aria-label="Select DNA groove"
-              className="grid grid-cols-2 gap-1.5"
+              className="grid grid-cols-2 gap-1.5 select-none"
             >
               {GROOVE_TOPIC_ORDER.map((grooveId) => {
                 const spec = GROOVE_TOPICS[grooveId];
@@ -799,7 +921,7 @@ export function MbbsInspectorDrawer({
                     data-testid={`groove-topic-btn-${grooveId}`}
                     aria-pressed={isSelected}
                     onClick={() => setActiveGroove(grooveId)}
-                    className={`rounded-md border px-2.5 py-1.5 text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-[#56D9F0] ${
+                    className={`min-h-[44px] sm:min-h-0 rounded-md border px-2.5 py-2 sm:py-1.5 text-[11px] font-medium transition-colors select-none focus-visible:outline-2 focus-visible:outline-[#56D9F0] ${
                       isSelected
                         ? 'border-[#56D9F0]/70 bg-[#56D9F0]/18 text-[#7CE4F5]'
                         : 'border-[#1E3152] bg-[#071426]/85 text-slate-300 hover:border-[#2C4773] hover:text-white'
@@ -942,7 +1064,7 @@ export function MbbsInspectorDrawer({
             <div
               role="group"
               aria-label="Select DNA helical form"
-              className="grid grid-cols-3 gap-1.5"
+              className="grid grid-cols-3 gap-1.5 select-none"
             >
               {DNA_FORM_ORDER.map((formId) => {
                 const formSpec = DNA_HELICAL_FORMS[formId];
@@ -954,7 +1076,7 @@ export function MbbsInspectorDrawer({
                     data-testid={`dna-form-btn-${formId}`}
                     aria-pressed={isSelected}
                     onClick={() => setActiveDnaForm(formId)}
-                    className={`rounded-md border px-2 py-1.5 font-mono text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-[#56D9F0] ${
+                    className={`min-h-[44px] sm:min-h-0 rounded-md border px-2 py-2 sm:py-1.5 font-mono text-[11px] font-semibold transition-colors select-none focus-visible:outline-2 focus-visible:outline-[#56D9F0] ${
                       isSelected
                         ? 'border-[#56D9F0]/70 bg-[#56D9F0]/18 text-[#7CE4F5]'
                         : 'border-[#1E3152] bg-[#071426]/85 text-slate-300 hover:border-[#2C4773] hover:text-white'
@@ -1082,7 +1204,7 @@ export function MbbsInspectorDrawer({
             data-testid="mbbs-grooves-forms-exam-notes"
             className="pt-3 border-t border-[#1E3152]/80 space-y-1.5"
           >
-            <h3 className="text-xs font-semibold text-slate-100">MBBS Examination Notes</h3>
+            <h3 className="text-xs font-semibold text-slate-100">Key Learning Points</h3>
             <ol className="space-y-1 list-decimal pl-4 text-[11px] leading-relaxed text-slate-300">
               {MBBS_GROOVE_FORMS_NOTES.map((note) => (
                 <li key={note}>{note}</li>
@@ -1090,7 +1212,10 @@ export function MbbsInspectorDrawer({
             </ol>
           </div>
         </div>
+      ) : (
+        <QuizAssessmentPanel onNavigateExplorerTab={(tab) => setActiveView(tab)} />
       )}
+      </div>
     </section>
   );
 }

@@ -93,7 +93,7 @@ export function DeoxyriboseDiagram({ initialAtom = "C1'" }: DeoxyriboseDiagramPr
           viewBox={`0 0 ${SVG_W} ${SVG_H}`}
           role="img"
           aria-label="Educational 2D schematic of beta-D-2-prime-deoxyribofuranose with clickable C1-prime through C5-prime and O4-prime atoms"
-          className="w-full h-auto block select-none"
+          className="w-full h-auto block select-none overflow-visible"
         >
           {/* Compact color-coded legend row */}
           <g className="font-mono text-[7.2px]">
@@ -347,10 +347,31 @@ export function DeoxyriboseDiagram({ initialAtom = "C1'" }: DeoxyriboseDiagramPr
                     setSelectedAtom(atomId);
                   }
                 }}
-                className="cursor-pointer focus:outline-none"
+                className="cursor-pointer"
               >
                 {/* Generous invisible hit circle for touch/mouse accuracy */}
                 <circle cx={pos.x} cy={pos.y} r={19} fill="transparent" />
+
+                {/* High-contrast keyboard focus ring (activated via :focus-visible) */}
+                <circle
+                  cx={pos.x}
+                  cy={pos.y}
+                  r={17.5}
+                  fill="none"
+                  stroke="#071426"
+                  strokeWidth={4}
+                  className="svg-focus-ring pointer-events-none"
+                />
+                <circle
+                  cx={pos.x}
+                  cy={pos.y}
+                  r={17.5}
+                  fill="none"
+                  stroke="#7CE4F5"
+                  strokeWidth={2}
+                  strokeDasharray="3 1.5"
+                  className="svg-focus-ring pointer-events-none"
+                />
 
                 {/* Selection ring */}
                 {isSelected && (
@@ -400,7 +421,7 @@ export function DeoxyriboseDiagram({ initialAtom = "C1'" }: DeoxyriboseDiagramPr
           })}
         </svg>
 
-        <p className="mt-1 text-center font-mono text-[9.5px] text-slate-400">
+        <p className="mt-1 text-center font-mono text-[9.5px] text-slate-400 select-text">
           Educational 2D Haworth schematic of β-D-2′-deoxyribofuranose (not a measured 3D projection).
         </p>
       </div>
@@ -409,7 +430,7 @@ export function DeoxyriboseDiagram({ initialAtom = "C1'" }: DeoxyriboseDiagramPr
       <div
         role="group"
         aria-label="Select deoxyribose atom"
-        className="grid grid-cols-6 gap-1"
+        className="grid grid-cols-6 gap-1 select-none"
       >
         {SUGAR_ATOM_ORDER.map((atomId) => {
           const detail = SUGAR_ATOM_DETAILS[atomId];
@@ -421,7 +442,7 @@ export function DeoxyriboseDiagram({ initialAtom = "C1'" }: DeoxyriboseDiagramPr
               data-testid={`sugar-atom-btn-${detail.testKey}`}
               aria-pressed={isSelected}
               onClick={() => setSelectedAtom(atomId)}
-              className={`rounded-md border py-1.5 font-mono text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-[#56D9F0] ${
+              className={`min-h-[44px] sm:min-h-0 rounded-md border py-2 sm:py-1.5 font-mono text-[11px] font-semibold transition-colors select-none focus-visible:outline-2 focus-visible:outline-[#56D9F0] ${
                 isSelected
                   ? 'border-[#56D9F0]/70 bg-[#56D9F0]/18 text-[#7CE4F5]'
                   : 'border-[#1E3152] bg-[#071426]/85 text-slate-300 hover:border-[#2C4773] hover:text-white'
@@ -437,7 +458,7 @@ export function DeoxyriboseDiagram({ initialAtom = "C1'" }: DeoxyriboseDiagramPr
       <div
         data-testid="sugar-atom-explanation"
         data-selected-atom={activeDetail.testKey}
-        className="rounded-lg border border-[#253B63] bg-[#101B30]/85 p-2.5 text-[11.5px] leading-relaxed"
+        className="rounded-lg border border-[#253B63] bg-[#101B30]/85 p-2.5 text-[11.5px] leading-relaxed select-text"
       >
         <div className="flex items-baseline justify-between gap-2">
           <span className="font-mono text-xs font-semibold text-[#56D9F0]">

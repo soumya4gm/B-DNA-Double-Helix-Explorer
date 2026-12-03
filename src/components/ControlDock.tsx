@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Camera,
   ChevronDown,
@@ -15,8 +15,10 @@ import {
   type GeneLocus,
 } from '../dna/chemistry';
 import type { CameraPresetId, LayerVisibility } from '../dna/DnaHelixScene';
+import { getNextTabIndex, type DockTabId } from '../dna/keyboardAccessibility';
+import { formatInspectBasePairLabel, getInspectToggleLabel } from '../dna/uiRefinement';
 
-type DockTab = 'layers' | 'sequence' | 'camera' | 'motion';
+type DockTab = DockTabId;
 
 interface ControlDockProps {
   collapsed: boolean;
@@ -38,6 +40,7 @@ interface ControlDockProps {
   onResetAll: () => void;
   inspectorOpen: boolean;
   onToggleInspector: () => void;
+  onInspectBasePair: (bpIndex: number) => void;
 }
 
 const LAYER_ITEMS: Array<{ key: keyof LayerVisibility; label: string }> = [
@@ -78,22 +81,35 @@ export function ControlDock({
   onResetAll,
   inspectorOpen,
   onToggleInspector,
+  onInspectBasePair,
 }: ControlDockProps) {
   const [activeTab, setActiveTab] = useState<DockTab>('layers');
+  const tabRefs = useRef<Partial<Record<DockTab, HTMLButtonElement | null>>>({});
+
+  const dockTabs = [
+    { id: 'layers' as const, label: 'Layers', Icon: Layers },
+    { id: 'sequence' as const, label: 'Sequence', Icon: Dna },
+    { id: 'camera' as const, label: 'Camera', Icon: Camera },
+    { id: 'motion' as const, label: 'Motion', Icon: isPlaying ? Play : Pause },
+  ];
+
+  const mobileMaxHeight = inspectorOpen
+    ? 'max-h-[20dvh] overflow-y-auto sm:max-h-none sm:overflow-visible'
+    : 'max-h-[36dvh] overflow-y-auto sm:max-h-none sm:overflow-visible';
 
   return (
     <aside
       aria-label="Helix controls"
-      className="fixed bottom-9 pb-[env(safe-area-inset-bottom)] sm:pb-0 sm:bottom-5 left-1/2 z-20 w-[min(750px,92vw)] -translate-x-1/2 lg:left-auto lg:right-6 lg:bottom-8 lg:translate-x-0 lg:w-[356px] flex flex-col items-center"
+      className="fixed bottom-10 pb-[env(safe-area-inset-bottom)] sm:pb-0 sm:bottom-5 left-1/2 z-20 w-[min(750px,94vw)] sm:w-[min(750px,92vw)] -translate-x-1/2 lg:left-auto lg:right-6 lg:bottom-8 lg:translate-x-0 lg:w-[356px] flex flex-col items-center"
     >
-      {/* Collapse / Expand toggle + quick mobile Pause/Resume */}
+      {/* Collapse / Expand toggle + quick mobile Pause/Resume & Inspect Base Pair */}
       <div className="mb-1 lg:mb-0 flex items-center gap-1.5">
         <button
           type="button"
           onClick={onToggleCollapse}
           aria-expanded={!collapsed}
           aria-controls="helix-control-drawer"
-          className={`inline-flex items-center gap-1.5 border border-[#1E3152]/75 bg-[#0B1426]/82 px-3 py-1.5 sm:py-1 text-[11px] font-medium text-slate-300 hover:text-white transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#56D9F0] ${
+          className={`inline-flex min-h-[44px] sm:min-h-0 items-center gap-1.5 border border-[#253B63]/90 sm:border-[#1E3152]/75 bg-[#071426]/94 sm:bg-[#0B1426]/82 px-3 py-2 sm:py-1 text-[11px] font-medium text-slate-200 hover:text-white shadow-md sm:shadow-none transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#56D9F0] ${
             collapsed
               ? 'rounded-lg sm:rounded-b-none sm:border-b-0 lg:rounded-lg lg:border-b'
               : 'rounded-t-lg border-b-0'
@@ -116,7 +132,7 @@ export function ControlDock({
           <button
             type="button"
             onClick={onTogglePlay}
-            className="sm:hidden inline-flex items-center gap-1.5 rounded-lg border border-[#1E3152]/75 bg-[#0B1426]/82 px-3 py-1.5 text-[11px] font-medium text-slate-200 hover:text-white transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#56D9F0]"
+            className="sm:hidden inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#253B63]/90 bg-[#071426]/94 px-3 py-2 text-[11px] font-medium text-slate-200 hover:text-white shadow-md transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#56D9F0]"
           >
             {isPlaying ? (
               <>
@@ -136,50 +152,63 @@ export function ControlDock({
           type="button"
           data-testid="mobile-inspect-bp-button"
           aria-expanded={inspectorOpen}
-          aria-label={inspectorOpen ? 'Close mobile explorer' : 'Inspect base pair on mobile'}
-          onClick={onToggleInspector}
-          className={`sm:hidden inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#56D9F0] ${
+          aria-label={
             inspectorOpen
-              ? 'border-[#56D9F0]/60 bg-[#56D9F0]/18 text-[#7CE4F5]'
-              : 'border-[#1E3152]/75 bg-[#0B1426]/82 text-[#7CE4F5] hover:text-white'
+              ? 'Close DNA Learning Explorer'
+              : formatInspectBasePairLabel(selectedBpIndex + 1)
+          }
+          onClick={onToggleInspector}
+          className={`sm:hidden inline-flex min-h-[44px] items-center gap-1 rounded-lg border px-3 py-2 text-[11px] font-medium shadow-md transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#56D9F0] ${
+            inspectorOpen
+              ? 'border-[#56D9F0]/65 bg-[#071426]/95 text-[#7CE4F5]'
+              : 'border-[#253B63]/90 bg-[#071426]/94 text-[#7CE4F5] hover:text-white'
           }`}
         >
-          <span>{inspectorOpen ? 'Close BP' : 'Inspect BP'}</span>
+          <span>{getInspectToggleLabel({ inspectorOpen })}</span>
         </button>
       </div>
 
       {/* Main Dock Panel (compact translucent midnight navy, no backdrop-filter over WebGL) */}
       <div
         id="helix-control-drawer"
-        className={`w-full rounded-xl border border-[#1E3152]/75 bg-[#0B1426]/76 shadow-lg transition-all duration-200 ease-out origin-bottom ${
+        aria-hidden={collapsed}
+        inert={collapsed || undefined}
+        className={`w-full rounded-xl border border-[#253B63]/90 sm:border-[#1E3152]/75 bg-[#071426]/94 sm:bg-[#0B1426]/76 shadow-lg transition-all duration-200 ease-out origin-bottom ${
           collapsed
             ? 'pointer-events-none translate-y-6 opacity-0 h-0 overflow-hidden border-0'
-            : 'translate-y-0 opacity-100 p-2 sm:p-2.5 max-h-[40dvh] overflow-y-auto sm:max-h-none sm:overflow-visible'
+            : `translate-y-0 opacity-100 p-2 sm:p-2.5 ${mobileMaxHeight}`
         }`}
       >
         {/* Top Row: Tabs + Quick Play/Reset */}
         <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 sm:pb-2 border-b border-[#1E3152]/70">
           <div role="tablist" aria-label="Control categories" className="flex items-center gap-1 lg:w-full lg:justify-between">
-            {(
-              [
-                { id: 'layers', label: 'Layers', Icon: Layers },
-                { id: 'sequence', label: 'Sequence', Icon: Dna },
-                { id: 'camera', label: 'Camera', Icon: Camera },
-                { id: 'motion', label: 'Motion', Icon: isPlaying ? Play : Pause },
-              ] as const
-            ).map(({ id, label, Icon }) => {
+            {dockTabs.map(({ id, label, Icon }, idx) => {
               const selected = activeTab === id;
               return (
                 <button
                   key={id}
+                  ref={(el) => {
+                    tabRefs.current[id] = el;
+                  }}
+                  id={`dock-tab-${id}`}
                   role="tab"
                   type="button"
                   aria-selected={selected}
+                  aria-controls={`dock-panel-${id}`}
+                  tabIndex={selected ? 0 : -1}
                   onClick={() => setActiveTab(id)}
-                  className={`inline-flex items-center gap-1 sm:gap-1.5 lg:gap-1 rounded-lg px-2 py-1.5 sm:px-3 sm:py-1.5 lg:px-2 lg:py-1 text-[11px] sm:text-xs lg:text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#56D9F0] ${
+                  onKeyDown={(e) => {
+                    const nextIdx = getNextTabIndex(idx, e.key, dockTabs.length);
+                    if (nextIdx === null) return;
+                    e.preventDefault();
+                    const nextTab = dockTabs[nextIdx];
+                    setActiveTab(nextTab.id);
+                    tabRefs.current[nextTab.id]?.focus();
+                  }}
+                  className={`inline-flex min-h-[44px] sm:min-h-0 items-center gap-1 sm:gap-1.5 lg:gap-1 rounded-lg px-2.5 py-2 sm:px-3 sm:py-1.5 lg:px-2 lg:py-1 text-[11px] sm:text-xs lg:text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#56D9F0] ${
                     selected
                       ? 'bg-[#56D9F0]/14 text-[#7CE4F5] border border-[#56D9F0]/40'
-                      : 'text-slate-400 hover:text-slate-100 border border-transparent hover:bg-[#172642]'
+                      : 'text-slate-300 sm:text-slate-400 hover:text-slate-100 border border-transparent hover:bg-[#172642]'
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -193,7 +222,7 @@ export function ControlDock({
             <button
               type="button"
               onClick={onTogglePlay}
-              className="inline-flex items-center lg:justify-center gap-1.5 rounded-lg border border-[#24395E] bg-[#0B1426] px-2.5 py-1.5 sm:px-3 sm:py-1.5 text-[11px] sm:text-xs font-medium text-slate-200 hover:bg-[#162542] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#56D9F0]"
+              className="inline-flex min-h-[44px] sm:min-h-0 items-center lg:justify-center gap-1.5 rounded-lg border border-[#24395E] bg-[#0B1426] px-3 py-2 sm:px-3 sm:py-1.5 text-[11px] sm:text-xs font-medium text-slate-200 hover:bg-[#162542] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#56D9F0]"
             >
               {isPlaying ? (
                 <>
@@ -210,7 +239,7 @@ export function ControlDock({
             <button
               type="button"
               onClick={onResetAll}
-              className="inline-flex items-center lg:justify-center gap-1.5 rounded-lg border border-[#24395E] bg-[#0B1426] px-2.5 py-1.5 sm:px-3 sm:py-1.5 text-[11px] sm:text-xs font-medium text-slate-300 hover:text-white hover:bg-[#162542] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#56D9F0]"
+              className="inline-flex min-h-[44px] sm:min-h-0 items-center lg:justify-center gap-1.5 rounded-lg border border-[#24395E] bg-[#0B1426] px-3 py-2 sm:px-3 sm:py-1.5 text-[11px] sm:text-xs font-medium text-slate-300 hover:text-white hover:bg-[#162542] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#56D9F0]"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Reset</span>
@@ -219,7 +248,12 @@ export function ControlDock({
         </div>
 
         {/* Active Tab Content */}
-        <div className="pt-2 sm:pt-2.5">
+        <div
+          role="tabpanel"
+          id={`dock-panel-${activeTab}`}
+          aria-labelledby={`dock-tab-${activeTab}`}
+          className="pt-2 sm:pt-2.5"
+        >
           {activeTab === 'layers' && (
             <div className="flex flex-col gap-2 sm:gap-2.5">
               <div className="flex flex-col sm:flex-row lg:flex-col sm:items-center lg:items-stretch gap-1.5 sm:gap-4 lg:gap-1.5">
@@ -252,10 +286,10 @@ export function ControlDock({
                       type="button"
                       aria-pressed={active}
                       onClick={() => onToggleLayer(item.key)}
-                      className={`rounded-lg px-2.5 py-1.5 sm:px-2 sm:py-1 lg:px-2 lg:py-1.5 text-[11px] sm:text-xs lg:text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 border focus-visible:outline-2 focus-visible:outline-[#56D9F0] ${
+                      className={`min-h-[44px] sm:min-h-0 rounded-lg px-2.5 py-2 sm:px-2 sm:py-1 lg:px-2 lg:py-1.5 text-[11px] sm:text-xs lg:text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 border focus-visible:outline-2 focus-visible:outline-[#56D9F0] ${
                         active
                           ? 'bg-[#192A4A] text-slate-100 border-[#314D7D]'
-                          : 'bg-[#091020]/70 text-slate-500 border-[#1A2B4A] hover:text-slate-300'
+                          : 'bg-[#091020]/70 text-slate-400 sm:text-slate-500 border-[#1A2B4A] hover:text-slate-300'
                       }`}
                     >
                       {item.label}
@@ -277,10 +311,10 @@ export function ControlDock({
                       type="button"
                       aria-pressed={active}
                       onClick={() => onSelectLocus(item)}
-                      className={`rounded-lg px-2.5 py-1.5 sm:px-3 lg:px-2 text-[11px] sm:text-xs lg:text-[11px] font-medium transition-colors truncate sm:whitespace-nowrap lg:truncate shrink-0 border focus-visible:outline-2 focus-visible:outline-[#56D9F0] ${
+                      className={`min-h-[44px] sm:min-h-0 rounded-lg px-2.5 py-2 sm:px-3 sm:py-1.5 lg:px-2 lg:py-1.5 text-[11px] sm:text-xs lg:text-[11px] font-medium transition-colors truncate sm:whitespace-nowrap lg:truncate shrink-0 border focus-visible:outline-2 focus-visible:outline-[#56D9F0] ${
                         active
                           ? 'bg-[#56D9F0]/14 text-[#7CE4F5] border-[#56D9F0]/40'
-                          : 'bg-[#0B1426]/80 text-slate-400 border-[#1E3152] hover:text-slate-200'
+                          : 'bg-[#0B1426]/80 text-slate-300 sm:text-slate-400 border-[#1E3152] hover:text-slate-200'
                       }`}
                     >
                       {item.name}
@@ -302,16 +336,16 @@ export function ControlDock({
                       key={`${locus.id}-${idx}`}
                       type="button"
                       onClick={() => onSelectBpIndex(idx)}
-                      aria-label={`Inspect base pair ${idx + 1}: ${base} paired with ${comp}`}
+                      aria-label={`${formatInspectBasePairLabel(idx + 1)}: ${base} paired with ${comp}`}
                       aria-pressed={selected}
-                      className={`flex flex-col items-center justify-center rounded-md px-1.5 py-1 min-w-[28px] font-mono text-[11px] leading-tight transition-colors shrink-0 border focus-visible:outline-2 focus-visible:outline-[#56D9F0] ${
+                      className={`flex flex-col items-center justify-center rounded-md px-1.5 py-1.5 sm:py-1 min-w-[44px] min-h-[44px] sm:min-w-[28px] sm:min-h-0 font-mono text-[11px] leading-tight transition-colors shrink-0 border focus-visible:outline-2 focus-visible:outline-[#56D9F0] ${
                         selected
                           ? 'bg-[#56D9F0]/20 border-[#56D9F0] text-white'
-                          : 'bg-[#0B1426]/80 border-[#1E3152] text-slate-400 hover:text-slate-100 hover:border-[#2C4570]'
+                          : 'bg-[#0B1426]/80 border-[#1E3152] text-slate-300 sm:text-slate-400 hover:text-slate-100 hover:border-[#2C4570]'
                       }`}
                     >
                       <span>{base}</span>
-                      <span className="text-[9px] text-slate-500">{comp}</span>
+                      <span className="text-[9px] text-slate-400 sm:text-slate-500">{comp}</span>
                     </button>
                   );
                 })}
@@ -321,14 +355,16 @@ export function ControlDock({
               </div>
 
               <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px]">
-                <span className="truncate text-slate-400">{locus.description}</span>
+                <span className="truncate text-slate-300 sm:text-slate-400">{locus.description}</span>
                 <button
                   type="button"
                   data-testid="sequence-inspect-bp-button"
-                  onClick={onToggleInspector}
-                  className="rounded-md border border-[#56D9F0]/45 bg-[#56D9F0]/12 px-2 py-1 text-[11px] font-medium text-[#7CE4F5] hover:bg-[#56D9F0]/20 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#56D9F0]"
+                  onClick={() =>
+                    inspectorOpen ? onToggleInspector() : onInspectBasePair(selectedBpIndex)
+                  }
+                  className="inline-flex min-h-[44px] sm:min-h-0 items-center rounded-md border border-[#56D9F0]/45 bg-[#56D9F0]/12 px-3 py-2 sm:px-2 sm:py-1 text-[11px] font-medium text-[#7CE4F5] hover:bg-[#56D9F0]/20 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#56D9F0]"
                 >
-                  {inspectorOpen ? 'Hide Explorer' : `Inspect BP ${String(selectedBpIndex + 1).padStart(2, '0')}`}
+                  {getInspectToggleLabel({ inspectorOpen, bpNumber: selectedBpIndex + 1 })}
                 </button>
               </div>
             </div>
@@ -345,7 +381,7 @@ export function ControlDock({
                       type="button"
                       aria-pressed={active}
                       onClick={() => onSelectCameraPreset(preset.id)}
-                      className={`rounded-lg px-2.5 py-1.5 sm:px-3 lg:px-2 text-[11px] sm:text-xs lg:text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 border focus-visible:outline-2 focus-visible:outline-[#56D9F0] ${
+                      className={`min-h-[44px] sm:min-h-0 rounded-lg px-2.5 py-2 sm:px-3 sm:py-1.5 lg:px-2 lg:py-1.5 text-[11px] sm:text-xs lg:text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 border focus-visible:outline-2 focus-visible:outline-[#56D9F0] ${
                         active
                           ? 'bg-[#56D9F0]/14 text-[#7CE4F5] border-[#56D9F0]/40'
                           : 'bg-[#0B1426]/80 text-slate-300 border-[#1E3152] hover:bg-[#162542]'
@@ -378,7 +414,7 @@ export function ControlDock({
                         type="button"
                         aria-pressed={active}
                         onClick={() => onChangeSpeed(spd)}
-                        className={`rounded-lg px-2.5 py-1.5 sm:px-3 sm:py-1.5 lg:px-2 lg:py-1 font-mono text-xs lg:text-[11px] tabular-nums transition-colors whitespace-nowrap shrink-0 border focus-visible:outline-2 focus-visible:outline-[#56D9F0] ${
+                        className={`min-h-[44px] sm:min-h-0 rounded-lg px-2.5 py-2 sm:px-3 sm:py-1.5 lg:px-2 lg:py-1 font-mono text-xs lg:text-[11px] tabular-nums transition-colors whitespace-nowrap shrink-0 border focus-visible:outline-2 focus-visible:outline-[#56D9F0] ${
                           active
                             ? 'bg-[#56D9F0]/14 text-[#7CE4F5] border-[#56D9F0]/40'
                             : 'bg-[#0B1426]/80 text-slate-300 border-[#1E3152] hover:bg-[#162542]'

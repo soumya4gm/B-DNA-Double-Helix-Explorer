@@ -525,7 +525,7 @@ export function ReplicationForkDiagram({ activeTopic }: ReplicationForkDiagramPr
           </text>
         </svg>
 
-        <p className="mt-1 text-center font-mono text-[9.5px] text-slate-400">
+        <p className="mt-1 text-center font-mono text-[9.5px] text-slate-400 select-text">
           Educational 2D replication-fork schematic (not drawn to scale; both strands grow 5′→3′).
         </p>
       </div>

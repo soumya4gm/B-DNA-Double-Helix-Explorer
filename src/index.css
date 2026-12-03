@@ -53,3 +53,17 @@ input[type="range"].precision-slider:focus-visible {
   outline-offset: 4px;
   border-radius: 4px;
 }
+
+/* Accessible keyboard focus ring for interactive SVG elements */
+.svg-focus-ring {
+  opacity: 0;
+}
+
+g[role="button"]:focus-visible {
+  outline: none;
+}
+
+g[role="button"]:focus-visible .svg-focus-ring {
+  opacity: 1;
+}
+

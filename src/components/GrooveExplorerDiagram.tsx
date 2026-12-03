@@ -88,7 +88,7 @@ export function GrooveExplorerDiagram({
           viewBox={`0 0 ${SVG_W} ${SVG_H}`}
           role="img"
           aria-label="Educational 2D schematic comparing the wide major groove and narrower minor groove along antiparallel B-DNA backbones"
-          className="w-full h-auto block select-none"
+          className="w-full h-auto block select-none overflow-visible"
         >
           <defs>
             <marker
@@ -149,8 +149,30 @@ export function GrooveExplorerDiagram({
                 onSelectGroove('minor');
               }
             }}
-            className="cursor-pointer focus:outline-none"
+            className="cursor-pointer"
           >
+            <rect
+              x={minorX1 - 1}
+              y={61}
+              width={minorX2 - minorX1 + 2}
+              height={82}
+              rx={8}
+              fill="none"
+              stroke="#071426"
+              strokeWidth={4}
+              className="svg-focus-ring pointer-events-none"
+            />
+            <rect
+              x={minorX1 - 1}
+              y={61}
+              width={minorX2 - minorX1 + 2}
+              height={82}
+              rx={8}
+              fill="none"
+              stroke="#7CE4F5"
+              strokeWidth={2.2}
+              className="svg-focus-ring pointer-events-none"
+            />
             <rect
               x={minorX1 + 2}
               y={64}
@@ -206,8 +228,30 @@ export function GrooveExplorerDiagram({
                 onSelectGroove('major');
               }
             }}
-            className="cursor-pointer focus:outline-none"
+            className="cursor-pointer"
           >
+            <rect
+              x={majorX1}
+              y={61}
+              width={majorX2 - majorX1}
+              height={82}
+              rx={8}
+              fill="none"
+              stroke="#071426"
+              strokeWidth={4}
+              className="svg-focus-ring pointer-events-none"
+            />
+            <rect
+              x={majorX1}
+              y={61}
+              width={majorX2 - majorX1}
+              height={82}
+              rx={8}
+              fill="none"
+              stroke="#7CE4F5"
+              strokeWidth={2.2}
+              className="svg-focus-ring pointer-events-none"
+            />
             <rect
               x={majorX1 + 3}
               y={64}
@@ -375,7 +419,7 @@ export function GrooveExplorerDiagram({
           </text>
         </svg>
 
-        <p className="mt-1 text-center font-mono text-[9.5px] text-slate-400">
+        <p className="mt-1 text-center font-mono text-[9.5px] text-slate-400 select-text">
           Educational 2D schematic (click Major or Minor groove above or use the buttons below).
         </p>
       </div>

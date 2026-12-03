@@ -76,7 +76,7 @@ export function HelicalFormsDiagram({
           viewBox={`0 0 ${SVG_W} ${SVG_H}`}
           role="img"
           aria-label="Schematic comparison of right-handed B-DNA, shorter wider right-handed A-DNA, and slimmer left-handed zigzag Z-DNA"
-          className="w-full h-auto block select-none"
+          className="w-full h-auto block select-none overflow-visible"
         >
           {/* Card 1: B-DNA (x: 6..110) */}
           <g
@@ -92,8 +92,30 @@ export function HelicalFormsDiagram({
                 onSelectForm('B');
               }
             }}
-            className="cursor-pointer focus:outline-none"
+            className="cursor-pointer"
           >
+            <rect
+              x={3.5}
+              y={3.5}
+              width={109}
+              height={159}
+              rx={9}
+              fill="none"
+              stroke="#071426"
+              strokeWidth={4}
+              className="svg-focus-ring pointer-events-none"
+            />
+            <rect
+              x={3.5}
+              y={3.5}
+              width={109}
+              height={159}
+              rx={9}
+              fill="none"
+              stroke="#7CE4F5"
+              strokeWidth={2.2}
+              className="svg-focus-ring pointer-events-none"
+            />
             <rect
               x={6}
               y={6}
@@ -165,8 +187,30 @@ export function HelicalFormsDiagram({
                 onSelectForm('A');
               }
             }}
-            className="cursor-pointer focus:outline-none"
+            className="cursor-pointer"
           >
+            <rect
+              x={115.5}
+              y={3.5}
+              width={109}
+              height={159}
+              rx={9}
+              fill="none"
+              stroke="#071426"
+              strokeWidth={4}
+              className="svg-focus-ring pointer-events-none"
+            />
+            <rect
+              x={115.5}
+              y={3.5}
+              width={109}
+              height={159}
+              rx={9}
+              fill="none"
+              stroke="#7CE4F5"
+              strokeWidth={2.2}
+              className="svg-focus-ring pointer-events-none"
+            />
             <rect
               x={118}
               y={6}
@@ -246,8 +290,30 @@ export function HelicalFormsDiagram({
                 onSelectForm('Z');
               }
             }}
-            className="cursor-pointer focus:outline-none"
+            className="cursor-pointer"
           >
+            <rect
+              x={227.5}
+              y={3.5}
+              width={109}
+              height={159}
+              rx={9}
+              fill="none"
+              stroke="#071426"
+              strokeWidth={4}
+              className="svg-focus-ring pointer-events-none"
+            />
+            <rect
+              x={227.5}
+              y={3.5}
+              width={109}
+              height={159}
+              rx={9}
+              fill="none"
+              stroke="#7CE4F5"
+              strokeWidth={2.2}
+              className="svg-focus-ring pointer-events-none"
+            />
             <rect
               x={230}
               y={6}
@@ -306,7 +372,7 @@ export function HelicalFormsDiagram({
           </g>
         </svg>
 
-        <p className="mt-1 text-center font-mono text-[9.5px] text-slate-400">
+        <p className="mt-1 text-center font-mono text-[9.5px] text-slate-400 select-text">
           Educational 2D schematic (approximate canonical proportions; click any form to inspect).
         </p>
       </div>

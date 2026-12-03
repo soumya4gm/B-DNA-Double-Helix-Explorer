@@ -15,6 +15,12 @@ import type {
   HoverPayload,
   LayerVisibility,
 } from './dna/DnaHelixScene';
+import {
+  isTextOrSliderTarget,
+  resolveExplorerViewOnOpen,
+  shouldHandleGlobalSpaceShortcut,
+  type ExplorerViewId,
+} from './dna/keyboardAccessibility';
 
 const DEFAULT_LAYERS: LayerVisibility = {
   ribbons: true,
@@ -32,6 +38,7 @@ export default function App() {
   const [selectedPhosphodiester, setSelectedPhosphodiester] =
     useState<PhosphodiesterLinkageSpec | null>(null);
   const [inspectorOpen, setInspectorOpen] = useState<boolean>(false);
+  const [activeInspectorView, setActiveInspectorView] = useState<ExplorerViewId>('basePair');
   const [isPlaying, setIsPlaying] = useState<boolean>(() => {
     if (typeof window !== 'undefined' && window.matchMedia) {
       return !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -52,10 +59,18 @@ export default function App() {
     return false;
   });
 
-  const handleOpenInspector = useCallback((bpIndex?: number) => {
-    if (typeof bpIndex === 'number') {
+  const handleOpenInspector = useCallback((bpIndex?: number, requestedView?: ExplorerViewId) => {
+    const openedForBasePair = typeof bpIndex === 'number';
+    if (openedForBasePair) {
       setSelectedBpIndex(bpIndex);
     }
+    setActiveInspectorView((prev) =>
+      resolveExplorerViewOnOpen({
+        currentView: prev,
+        requestedView,
+        openedForBasePair,
+      }),
+    );
     setInspectorOpen(true);
     setSelectedPhosphodiester(null);
     setDismissPhosphodiesterTrigger((n) => n + 1);
@@ -73,6 +88,13 @@ export default function App() {
       handleOpenInspector();
     }
   }, [handleOpenInspector, inspectorOpen]);
+
+  const handleInspectBasePair = useCallback(
+    (bpIndex: number) => {
+      handleOpenInspector(bpIndex, 'basePair');
+    },
+    [handleOpenInspector],
+  );
 
   const handleSelectPhosphodiester = useCallback(
     (spec: PhosphodiesterLinkageSpec | null) => {
@@ -147,13 +169,26 @@ export default function App() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
+
+      if (e.key === 'Escape') {
+        handleDismissHover();
         return;
       }
+
       if (e.code === 'Space') {
+        if (!shouldHandleGlobalSpaceShortcut(target)) {
+          return;
+        }
         e.preventDefault();
         setIsPlaying((p) => !p);
-      } else if (e.key === 'h' || e.key === 'H') {
+        return;
+      }
+
+      if (e.metaKey || e.ctrlKey || e.altKey || isTextOrSliderTarget(target)) {
+        return;
+      }
+
+      if (e.key === 'h' || e.key === 'H') {
         setDockCollapsed((c) => !c);
       } else if (e.key === 'r' || e.key === 'R') {
         handleResetAll();
@@ -163,8 +198,6 @@ export default function App() {
       } else if (e.key === 'ArrowDown') {
         e.preventDefault();
         setSelectedBpIndex((i) => Math.max(0, i - 1));
-      } else if (e.key === 'Escape') {
-        handleDismissHover();
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -177,6 +210,7 @@ export default function App() {
         locus={locus}
         selectedBpIndex={selectedBpIndex}
         inspectorOpen={inspectorOpen}
+        overlayOpen={inspectorOpen || Boolean(selectedPhosphodiester)}
         onToggleInspector={handleToggleInspector}
       />
 
@@ -200,15 +234,18 @@ export default function App() {
       <ComponentTooltip
         hover={hoverPayload}
         onDismiss={handleDismissHover}
-        onInspectBasePair={handleOpenInspector}
+        onInspectBasePair={handleInspectBasePair}
       />
 
       {!selectedPhosphodiester && (
         <MbbsInspectorDrawer
           open={inspectorOpen}
+          activeView={activeInspectorView}
+          onChangeView={setActiveInspectorView}
           locus={locus}
           selectedBpIndex={selectedBpIndex}
           onSelectBpIndex={setSelectedBpIndex}
+          onInspectPhosphodiester={handleSelectPhosphodiester}
           onClose={() => setInspectorOpen(false)}
           dockCollapsed={dockCollapsed}
         />
@@ -244,11 +281,12 @@ export default function App() {
         onResetAll={handleResetAll}
         inspectorOpen={inspectorOpen}
         onToggleInspector={handleToggleInspector}
+        onInspectBasePair={handleInspectBasePair}
       />
 
       <footer
         data-testid="educational-disclaimer"
-        className="pointer-events-none fixed bottom-0 left-0 right-0 z-10 bg-gradient-to-t from-[#071426]/95 via-[#071426]/75 to-transparent px-4 pt-5 pb-[max(0.4rem,env(safe-area-inset-bottom))] text-center text-[10px] sm:text-[11px] leading-snug text-slate-400/90"
+        className="pointer-events-none fixed bottom-0 left-0 right-0 z-10 bg-gradient-to-t from-[#071426] via-[#071426]/92 to-transparent px-4 pt-2 pb-[max(0.4rem,env(safe-area-inset-bottom))] text-center text-[10px] sm:text-[11px] leading-snug text-slate-300/95"
       >
         Disclaimer: For educational purposes only — idealized molecular model, not intended for clinical or diagnostic use.
       </footer>
