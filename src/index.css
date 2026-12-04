@@ -67,3 +67,139 @@ g[role="button"]:focus-visible .svg-focus-ring {
   opacity: 1;
 }
 
+/* Travelling cyan/turquoise perimeter highlight for DNA Learning Explorer CTA */
+@property --explorer-cta-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes explorer-cta-orbit {
+  from {
+    --explorer-cta-angle: 0deg;
+  }
+  to {
+    --explorer-cta-angle: 360deg;
+  }
+}
+
+@keyframes explorer-cta-spin {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+@layer components {
+  .explorer-cta-border {
+    position: relative;
+    isolation: isolate;
+    box-shadow:
+      0 4px 18px rgba(6, 182, 212, 0.28),
+      0 0 14px rgba(45, 212, 191, 0.22);
+  }
+
+  .explorer-cta-border::before {
+    content: "";
+    position: absolute;
+    inset: -1.5px;
+    border-radius: inherit;
+    padding: 2px;
+    pointer-events: none;
+    background: conic-gradient(
+      from var(--explorer-cta-angle),
+      rgba(34, 211, 238, 0.28) 0deg,
+      rgba(20, 184, 166, 0.34) 220deg,
+      rgba(94, 234, 212, 0.78) 275deg,
+      rgba(165, 243, 252, 0.96) 315deg,
+      rgba(34, 211, 238, 0.74) 342deg,
+      rgba(34, 211, 238, 0.28) 360deg
+    );
+    -webkit-mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+    animation: explorer-cta-orbit 3.6s linear infinite;
+  }
+
+  /* Mobile browsers: use GPU-composited rotating conic layer + inner fill (avoids @property & mask-composite mobile dropouts and improves wide-pill perimeter contrast) */
+  @media (max-width: 639px) {
+    .explorer-cta-border {
+      overflow: hidden;
+      box-shadow:
+        0 4px 20px rgba(6, 182, 212, 0.36),
+        0 0 16px rgba(45, 212, 191, 0.28);
+    }
+
+    .explorer-cta-border::before {
+      inset: auto;
+      left: 50%;
+      top: 50%;
+      width: max(150%, 480px);
+      height: max(150%, 480px);
+      padding: 0;
+      border-radius: 0;
+      -webkit-mask: none;
+      mask: none;
+      background: conic-gradient(
+        from 0deg,
+        rgba(34, 211, 238, 0.42) 0deg,
+        rgba(20, 184, 166, 0.45) 185deg,
+        rgba(45, 212, 191, 0.78) 235deg,
+        rgba(103, 232, 249, 0.98) 278deg,
+        rgba(207, 250, 254, 1) 300deg,
+        rgba(103, 232, 249, 0.96) 322deg,
+        rgba(34, 211, 238, 0.72) 344deg,
+        rgba(34, 211, 238, 0.42) 360deg
+      );
+      transform: translate(-50%, -50%) rotate(0deg);
+      transform-origin: center center;
+      will-change: transform;
+      z-index: 0;
+      animation: explorer-cta-spin 3.6s linear infinite;
+    }
+
+    .explorer-cta-border::after {
+      content: "";
+      position: absolute;
+      inset: 2px;
+      border-radius: calc(0.75rem - 2px);
+      background: inherit;
+      pointer-events: none;
+      z-index: 1;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .explorer-cta-border::before {
+      animation: none;
+      background: linear-gradient(
+        135deg,
+        rgba(103, 232, 249, 0.85),
+        rgba(45, 212, 191, 0.65)
+      );
+    }
+  }
+
+  @media (max-width: 639px) and (prefers-reduced-motion: reduce) {
+    .explorer-cta-border::before {
+      animation: none;
+      width: 100%;
+      height: 100%;
+      transform: translate(-50%, -50%);
+      background: linear-gradient(
+        135deg,
+        rgba(103, 232, 249, 0.92),
+        rgba(45, 212, 191, 0.74)
+      );
+    }
+  }
+}
+
+
