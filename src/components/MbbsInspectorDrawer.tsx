@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import {
   BASE_METADATA,
@@ -52,6 +52,10 @@ import {
 import { BasePairAnatomySvg } from './BasePairAnatomySvg';
 import { DeoxyriboseDiagram } from './DeoxyriboseDiagram';
 import { GrooveExplorerDiagram } from './GrooveExplorerDiagram';
+import {
+  createInitialQuizAttemptState,
+  type QuizAttemptState,
+} from '../dna/quizAssessment';
 import { HelicalFormsDiagram } from './HelicalFormsDiagram';
 import { QuizAssessmentPanel } from './QuizAssessmentPanel';
 import { ReplicationForkDiagram } from './ReplicationForkDiagram';
@@ -68,6 +72,8 @@ interface MbbsInspectorDrawerProps {
   onInspectPhosphodiester?: (linkage: PhosphodiesterLinkageSpec) => void;
   onClose: () => void;
   dockCollapsed?: boolean;
+  quizAttempt?: QuizAttemptState;
+  onChangeQuizAttempt?: Dispatch<SetStateAction<QuizAttemptState>>;
 }
 
 const EXPLORER_TABS: Array<{
@@ -128,6 +134,8 @@ export function MbbsInspectorDrawer({
   onInspectPhosphodiester,
   onClose,
   dockCollapsed = true,
+  quizAttempt: controlledQuizAttempt,
+  onChangeQuizAttempt,
 }: MbbsInspectorDrawerProps) {
   const [internalActiveView, setInternalActiveView] = useState<InspectorView>('basePair');
   const activeView = controlledActiveView ?? internalActiveView;
@@ -136,6 +144,18 @@ export function MbbsInspectorDrawer({
       onChangeView(next);
     } else {
       setInternalActiveView(next);
+    }
+  };
+
+  const [internalQuizAttempt, setInternalQuizAttempt] = useState<QuizAttemptState>(() =>
+    createInitialQuizAttemptState(),
+  );
+  const quizAttempt = controlledQuizAttempt ?? internalQuizAttempt;
+  const setQuizAttempt: Dispatch<SetStateAction<QuizAttemptState>> = (updater) => {
+    if (onChangeQuizAttempt) {
+      onChangeQuizAttempt(updater);
+    } else {
+      setInternalQuizAttempt(updater);
     }
   };
 
@@ -213,7 +233,7 @@ export function MbbsInspectorDrawer({
           (focusables[nextIdx] as HTMLElement).focus();
         }
       }}
-      className={`fixed left-1/2 top-[86px] sm:top-[152px] z-30 flex flex-col w-[min(392px,calc(100vw-24px))] -translate-x-1/2 ${mobileMaxHeight} overflow-hidden rounded-xl border border-[#253B63] bg-[#0B1426] text-slate-200 shadow-2xl lg:left-6 lg:top-[160px] lg:w-[372px] lg:translate-x-0 lg:max-h-[calc(100dvh-208px)]`}
+      className={`fixed left-1/2 top-[86px] sm:top-[152px] z-30 flex flex-col w-[min(392px,calc(100vw-24px))] -translate-x-1/2 ${mobileMaxHeight} overflow-hidden rounded-xl border border-[#253B63] bg-[#0B1426] text-slate-200 shadow-2xl lg:left-6 lg:top-[168px] lg:w-[372px] lg:translate-x-0 lg:max-h-[calc(100dvh-214px)]`}
     >
       {/* Pinned Header + Navigation Tabs */}
       <div className="shrink-0 border-b border-[#1E3152]/80 bg-[#0B1426] px-3 pt-2.5 pb-2 sm:px-4 sm:pt-3.5 sm:pb-2.5">
@@ -1213,7 +1233,11 @@ export function MbbsInspectorDrawer({
           </div>
         </div>
       ) : (
-        <QuizAssessmentPanel onNavigateExplorerTab={(tab) => setActiveView(tab)} />
+        <QuizAssessmentPanel
+          attemptState={quizAttempt}
+          onChangeAttemptState={setQuizAttempt}
+          onNavigateExplorerTab={(tab) => setActiveView(tab)}
+        />
       )}
       </div>
     </section>

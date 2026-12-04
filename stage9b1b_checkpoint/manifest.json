@@ -1,0 +1,43 @@
+{
+  "stage": "Stage 9B-1B — Discoverability & Mobile Usability Refinement",
+  "createdAt": "2026-12-04T04:10:15-08:00",
+  "baselineNote": "Built on the Stage 9B-1A workspace state on disk at session start. Original external stage8e_final_checkpoint and stage9b1a_checkpoint directories were not present on disk.",
+  "provenanceLimitation": "Pre-edit SHA-256 hashes establish continuity from the workspace state at session start and rule out unintended edits to preserved files during Stage 9B-1B, but they do not constitute independent comparison against original external Stage 8E-Final or Stage 9B-1A checkpoint archives. stage9b1b_checkpoint/checksums.sha256 (38/38 OK) establishes internal consistency of the resulting Stage 9B-1B snapshot.",
+  "trackedFileCount": 38,
+  "checksumFile": "stage9b1b_checkpoint/checksums.sha256",
+  "tests": {
+    "command": "npx --yes tsx --test src/dna/*.test.ts",
+    "total": 57,
+    "passed": 57,
+    "failed": 0
+  },
+  "preservedFilesSha256": {
+    "src/dna/DnaHelixScene.ts": "c02e7f8dbcea2c2cf28d039494f3bdc977fef26718257038fe4540b7d39f54ac",
+    "src/dna/materials.ts": "4157c32f5bd6f73e1464a03e288137161e07756a38bcbd7a4359a582a195a009",
+    "src/dna/chemistry.ts": "4875794096edb249a893d6189233b68b39421697a71127086b8d9b377a124948",
+    "src/dna/basePairEducation.ts": "daaf390e2a0e13bf3efe47a636fb020c03a116aa26f806f0780e797cdfda2114",
+    "src/dna/sugarBackboneEducation.ts": "7e00df90ca1ff0f7f2e02fcd2adbb3fe40ad9ec0e1c233c8398d4e83d2926fb2",
+    "src/dna/replicationEducation.ts": "782891006180047829c91281fd62998d8ef2bb53d84c1422f9d71c3727eb208b",
+    "src/dna/grooveEducation.ts": "44d930d1f4cf572d827b9cab347716a474a021f1e04afdfadeda75df8c740851",
+    "src/dna/quizAssessment.ts": "510dec8411b2cc174e5bdb0cc749c01acadcd2047e486ff6e48fb0b98ffec910",
+    "src/dna/keyboardAccessibility.ts": "d48b906bbb491084e808b206ee35c8457fd879c2ee0d333637b41ccbcd412a58",
+    "src/dna/keyboardAccessibility.test.ts": "16b31359dcb9f912e1fe36060b88819f5fca8a4f61bfb06d9e5db6bfa8e3f564"
+  },
+  "addedFilesSha256": {
+    "src/dna/uiRefinement.ts": "2e07c01a0aa84ffe5528435ce00a98f86692b2fe994c88a7600a4d5e2584269b",
+    "src/dna/uiRefinement.test.ts": "522d7c147b189bd465bead6a497ee7330a435c912394d6c17805a08fb5a63b77"
+  },
+  "modifiedFilesSha256": {
+    "src/App.tsx": "419b94c3f2678ea0ce38ae155b2915659d51407aea1d35dc975b711f62ddb0d7",
+    "src/components/TopSpecHeader.tsx": "33f5be77da4f8edb839039b71bf1a0f2cc93854faef60b95cccf64306f7563f5",
+    "src/components/ControlDock.tsx": "8b693d6fa46b8a9743ec1858729adc98ec0ef67a1d65ea9c2e0dbeba04b11fc8",
+    "src/components/ComponentTooltip.tsx": "c876bee2c13b27f1324d5c1f59330b56721c0dce438b6f449fc2fa56c991abde",
+    "src/components/PhosphodiesterPanel.tsx": "31a7b9d27eeb22b2e11051a22744d45ada7dfe9609f1c1e2efc3f7e135212e7b",
+    "src/components/MbbsInspectorDrawer.tsx": "0becc669947939263263c46b0ae59646619f06014a45b83709fe7f2a4865918d",
+    "src/components/QuizAssessmentPanel.tsx": "e328edac0d8b01f0d4e66f21dc700832f8b7c29b583c2436384924b1a21b2b84",
+    "src/components/DeoxyriboseDiagram.tsx": "d3179c26bbfb24858983cfef1c51216c35e7534ecde13d2ff1f65471828e2b0e",
+    "src/components/ReplicationForkDiagram.tsx": "bc2c44c921026477511714bf7b8512676a1df449e6c055bf45894802965050a2",
+    "src/components/GrooveExplorerDiagram.tsx": "274c21790c72b057e3301ea06913c3f1b44987cb97799197bc6c3c96765601f0",
+    "src/components/HelicalFormsDiagram.tsx": "96089a41702d9ecdaa4456fec642383105be9f3a029d80ec5ece463c1e99e85f"
+  }
+}

@@ -67,7 +67,7 @@ export function PhosphodiesterPanel({
           closeBtnRef.current?.focus();
         }
       }}
-      className={`fixed left-1/2 top-[86px] sm:top-[152px] z-30 flex flex-col w-[min(392px,calc(100vw-24px))] -translate-x-1/2 ${mobileMaxHeight} overflow-hidden rounded-xl border border-[#253B63] bg-[#0B1426] text-slate-200 shadow-2xl lg:left-6 lg:top-[160px] lg:w-[372px] lg:translate-x-0 lg:max-h-[calc(100dvh-208px)]`}
+      className={`fixed left-1/2 top-[86px] sm:top-[152px] z-30 flex flex-col w-[min(392px,calc(100vw-24px))] -translate-x-1/2 ${mobileMaxHeight} overflow-hidden rounded-xl border border-[#253B63] bg-[#0B1426] text-slate-200 shadow-2xl lg:left-6 lg:top-[168px] lg:w-[372px] lg:translate-x-0 lg:max-h-[calc(100dvh-214px)]`}
     >
       {/* Pinned Header */}
       <div className="shrink-0 flex items-start justify-between gap-2.5 border-b border-[#1E3152]/80 px-4 pt-3.5 pb-2.5 sm:pt-4">

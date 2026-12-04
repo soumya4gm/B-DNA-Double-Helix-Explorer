@@ -82,3 +82,19 @@ test('Stage 9B-1B-4: Educational panels enable select-text while keeping buttons
   assert.match(deoxySrc, /select-text/);
   assert.match(deoxySrc, /select-none/);
 });
+
+test('Stage 9B-1B-5: Standardized inspection labels are wired across TopSpecHeader, ControlDock, and ComponentTooltip without legacy Inspect Selected BP copy', () => {
+  const root = process.cwd();
+  for (const rel of [
+    'src/components/TopSpecHeader.tsx',
+    'src/components/ControlDock.tsx',
+    'src/components/ComponentTooltip.tsx',
+  ]) {
+    const src = fs.readFileSync(path.join(root, rel), 'utf8');
+    assert.ok(
+      !/Inspect Selected BP/i.test(src),
+      `Legacy label found in ${rel}`,
+    );
+    assert.ok(!/MBBS/i.test(src), `MBBS string found in ${rel}`);
+  }
+});

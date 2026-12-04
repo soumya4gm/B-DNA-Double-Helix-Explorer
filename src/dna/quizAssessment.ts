@@ -39,6 +39,8 @@ export interface QuizQuestion {
   takeaway: string;
 }
 
+export type QuizStage = 'intro' | 'question' | 'results';
+
 export interface TopicPerformanceBreakdown {
   topicId: QuizTopicId;
   shortTitle: string;
@@ -46,6 +48,8 @@ export interface TopicPerformanceBreakdown {
   total: number;
   answered: number;
   correct: number;
+  incorrect: number;
+  skipped: number;
   percent: number;
 }
 
@@ -54,12 +58,48 @@ export interface QuizPerformanceSummary {
   answeredCount: number;
   correctCount: number;
   incorrectCount: number;
+  skippedCount: number;
   percentScore: number;
   tier: PerformanceTier;
   tierLabel: string;
   feedbackSummary: string;
+  incorrectQuestionIds: string[];
+  skippedQuestionIds: string[];
   missedQuestionIds: string[];
   topicBreakdown: TopicPerformanceBreakdown[];
+}
+
+export interface QuizAttemptState {
+  stage: QuizStage;
+  savedStage: 'question' | 'results';
+  activeScope: QuizScope | null;
+  currentIndex: number;
+  answers: Record<string, number>;
+  reviewMissedOnly: boolean;
+  pendingResetConfirm: boolean;
+  pendingScopeSwitch: QuizScope | null;
+}
+
+export interface QuizOptionLengthAudit {
+  totalQuestions: number;
+  positionCounts: [number, number, number, number];
+  correctLongestCount: number;
+  correctTiedOrStrictLongestCount: number;
+  correctShortestCount: number;
+  rankCountsFromLongest: [number, number, number, number];
+  meanCorrectLength: number;
+  meanDistractorLength: number;
+  perQuestion: Array<{
+    id: string;
+    number: number;
+    correctIndex: 0 | 1 | 2 | 3;
+    optionLengths: [number, number, number, number];
+    correctLength: number;
+    maxLength: number;
+    minLength: number;
+    rankFromLongest: 1 | 2 | 3 | 4;
+    isStrictLongest: boolean;
+  }>;
 }
 
 export const QUIZ_LANDING_COPY: QuizLandingCopy = {
@@ -134,8 +174,8 @@ export const QUIZ_QUESTIONS: QuizQuestion[] = [
     options: [
       '29% guanine; higher Tm due to higher G≡C content (58% vs. 32%)',
       '21% guanine; lower Tm because A=T base stacking stabilizes the duplex more strongly',
-      '29% guanine; identical Tm because duplex length is unchanged',
-      '58% guanine; higher Tm due solely to covalent bond differences in purines',
+      '29% guanine; identical Tm because both genomes share the exact same duplex length',
+      '58% guanine; higher Tm due solely to stronger covalent bonds within purine rings',
     ],
     correctIndex: 0,
     explanation:
@@ -152,10 +192,10 @@ export const QUIZ_QUESTIONS: QuizQuestion[] = [
     prompt:
       'During DNA synthesis, why do replicative DNA polymerases strongly reject purine–purine (e.g., A–G) and pyrimidine–pyrimidine (e.g., C–T) mismatches inside the active-site binding pocket?',
     options: [
-      'Pyrimidines carry two fused rings that cannot rotate around the C1′–N1 glycosidic bond inside the active site',
-      'A canonical purine + pyrimidine pair spans a uniform ~10.85 Å C1′–C1′ distance, whereas purine–purine is too wide and pyrimidine–pyrimidine is too narrow',
-      'Purines lack hydrogen-bond acceptors on their Watson–Crick pairing edge',
-      'Only pyrimidine–pyrimidine pairs can form three coplanar hydrogen bonds, distorting helix twist',
+      'Bicyclic purines cannot adopt an anti conformation around the C1′–N9 glycosidic bond inside the polymerase pocket',
+      'Purine + pyrimidine keeps C1′–C1′ near ~10.85 Å; purine–purine is too wide and pyrimidine–pyrimidine too narrow',
+      'Pyrimidine–pyrimidine pairs form four coplanar hydrogen bonds that compress helical pitch and stall polymerase translocation',
+      'Mismatched purine–purine pairs trigger spontaneous hydrolysis of the incoming dNTP triphosphate before base pairing begins',
     ],
     correctIndex: 1,
     explanation:
@@ -172,10 +212,10 @@ export const QUIZ_QUESTIONS: QuizQuestion[] = [
     prompt:
       'When comparing a canonical G≡C pair to an A=T pair at physiological pH, which chemical feature specifically accounts for the third Watson–Crick hydrogen bond in G≡C?',
     options: [
-      'The guanine C6 carbonyl oxygen donating a hydrogen bond to cytosine N4',
-      'The cytosine C5 nonpolar hydrogen accepting a lone pair from guanine N7',
-      'The guanine C2 exocyclic amino group (N2–H) donating a hydrogen bond to the cytosine C2 carbonyl oxygen (O2)',
-      'The thymine C5 methyl group blocking the third hydrogen bond in G≡C',
+      'The guanine N7 ring nitrogen donating a hydrogen atom to the cytosine N4 exocyclic amino group',
+      'The cytosine C5 ring carbon accepting an interstrand lone pair directly from guanine O6',
+      'Guanine’s C2 exocyclic amino (N2–H) donating an H-bond to cytosine’s C2 carbonyl (O2)',
+      'The thymine C5 methyl substituent forming a steric dipole barrier across the major groove',
     ],
     correctIndex: 2,
     explanation:
@@ -192,10 +232,10 @@ export const QUIZ_QUESTIONS: QuizQuestion[] = [
     prompt:
       'In designing two 22-nt PCR primers targeting different exons of the same gene, Primer Set 1 has 64% G≡C content while Primer Set 2 has 36% G≡C content. Assuming identical primer length and buffer salt concentration, which design prediction is accurate?',
     options: [
-      'Primer Set 2 has a higher Tm because thymine forms C1′–N9 glycosidic bonds that resist strand separation',
-      'Both primer sets have identical annealing temperatures because both are 22 nucleotides long',
-      'Primer Set 1 has a narrower C1′–C1′ width (~8.5 Å) than Primer Set 2 (~12.5 Å)',
-      'Primer Set 1 requires a higher annealing temperature and exposes more C2-amino (N2–H) donors within its G≡C pairs',
+      'Primer Set 2 has a higher Tm because thymine forms C1′–N9 glycosidic linkages that resist thermal denaturation',
+      'Both primer sets require identical annealing temperatures because equal 22-nt length fixes duplex stability',
+      'Primer Set 1 adopts a narrower C1′–C1′ width (~8.5 Å) than Primer Set 2 (~12.5 Å) across its G≡C pairs',
+      'Primer Set 1 requires a higher annealing temperature due to three H-bonds per G≡C pair and stronger stacking',
     ],
     correctIndex: 3,
     explanation:
@@ -214,10 +254,10 @@ export const QUIZ_QUESTIONS: QuizQuestion[] = [
     prompt:
       'In β-D-2′-deoxyribofuranose within DNA, which combination correctly assigns the chemical attachment roles of the numbered ring and exocyclic atoms?',
     options: [
-      'C2′ forms the N-glycosidic bond to the base, C1′ bears 2′-H, O4′ attaches directly to phosphate, and C3′ is outside the furanose ring',
-      'C1′ forms the N-glycosidic bond to the base, C2′ bears H rather than OH, C3′ carries the 3′-OH elongation site, and C5′ links to phosphate via O5′',
-      'C5′ lies inside the five-membered ring bridged to O4′, while C1′ bears the free 3′-OH required by DNA polymerase',
-      'C4′ forms the glycosidic linkage to purine N9, while C1′ attaches through O5′ to the upstream phosphate group',
+      'C2′ forms the N-glycosidic bond to the base, C1′ bears 2′-H, O4′ links directly to phosphate, and C3′ sits outside the ring',
+      'C1′ binds the base, C2′ bears 2′-H (no 2′-OH), C3′ carries the 3′-OH elongation site, and C5′ links to phosphate via O5′',
+      'C5′ lies inside the five-membered furanose ring bridged to O4′, while C1′ bears the free 3′-OH required by DNA polymerase',
+      'C4′ forms the glycosidic linkage to purine N9, while C1′ attaches through O5′ to the upstream 3′-phosphate group',
     ],
     correctIndex: 1,
     explanation:
@@ -234,10 +274,10 @@ export const QUIZ_QUESTIONS: QuizQuestion[] = [
     prompt:
       'Why is the furanose ring in canonical B-DNA non-planar and typically in the C2′-endo conformation rather than flat?',
     options: [
-      'C2′-endo puckering forces C3′ toward the exo side so the 2′-OH group can form an internal hydrogen bond with O4′',
-      'A planar ring would break the covalent C4′–O4′ ether bond and reverse strand polarity',
-      'Non-planar puckering relieves eclipsing and angle strain; in C2′-endo, C2′ is displaced toward the same endo face as C5′ and the base, favoring the extended B-DNA phosphate spacing',
-      'C2′-endo places adjacent phosphates closer together (~5.9 Å) than C3′-endo (~7.0 Å), converting DNA into A-form geometry',
+      'C2′-endo puckering pushes C3′ outward so DNA’s 2′-OH can form a stabilizing intrastrand hydrogen bond with ring oxygen O4′',
+      'A planar furanose ring would cleave the covalent C4′–O4′ ether bond and invert antiparallel 5′ → 3′ strand polarity',
+      'Puckering relieves ring strain; C2′-endo displaces C2′ toward the C5′/base face to support B-DNA backbone spacing',
+      'C2′-endo draws adjacent intrastrand phosphates closer (~5.9 Å) than C3′-endo (~7.0 Å), generating A-DNA',
     ],
     correctIndex: 2,
     explanation:
@@ -254,9 +294,9 @@ export const QUIZ_QUESTIONS: QuizQuestion[] = [
     prompt:
       'During plasmid purification or RNA/DNA separation under strongly alkaline conditions (high pH), RNA strands rapidly fragment while double-stranded DNA separates cleanly into intact single strands. What explains this selective stability?',
     options: [
-      'At high pH, RNA’s 2′-OH is deprotonated to a 2′-O⁻ alkoxide that attacks the adjacent phosphodiester phosphorus intramolecularly, whereas DNA lacks a 2′-OH',
-      'DNA contains thymine instead of uracil, and the C5 methyl group prevents hydroxide ions from approaching the phosphodiester bond',
-      'RNA has weaker covalent 3′,5′-phosphodiester bonds because ribose adopts a C2′-endo pucker',
+      'Deprotonated RNA 2′-O⁻ attacks its adjacent phosphodiester phosphorus intramolecularly, whereas DNA lacks a 2′-OH',
+      'DNA’s thymine C5 methyl substituents repel hydroxide ions from attacking the phosphodiester backbone',
+      'Ribonucleotides have intrinsically weaker covalent 3′,5′-phosphodiester bonds due to C2′-endo furanose strain in RNA',
       'Alkali selectively hydrolyzes purine N-glycosidic bonds in RNA while leaving pyrimidine C1′–N1 bonds intact in DNA',
     ],
     correctIndex: 0,
@@ -274,10 +314,10 @@ export const QUIZ_QUESTIONS: QuizQuestion[] = [
     prompt:
       'Thermal denaturation at 95 °C separates a human DNA duplex into complementary single strands without reducing the molecular weight of either individual polynucleotide chain. Which statement explains this observation?',
     options: [
-      'Heat breaks 3′,5′-phosphodiester bonds selectively at A=T steps and reforms them symmetrically upon cooling',
-      'Hydrogen bonds between Sugar 3′-O and Phosphorus (O3′–P) are stronger at 95 °C than covalent glycosidic bonds',
-      'Denaturation only uncoils the hydration shell without affecting base-pair hydrogen bonding',
-      'Heat disrupts non-covalent interstrand hydrogen bonds and base stacking while leaving the stronger covalent 3′,5′-phosphodiester backbone bonds intact',
+      'Heat reversibly breaks 3′,5′-phosphodiester bonds selectively at A=T steps and reforms them symmetrically upon cooling',
+      'Hydrogen bonds linking Sugar 3′-O to Phosphorus (O3′–P) remain stronger at 95 °C than covalent N-glycosidic linkages',
+      'Thermal denaturation strips the minor-groove spine of hydration without disrupting Watson–Crick hydrogen bonds',
+      'Heat disrupts weak interstrand H-bonds and stacking while leaving covalent 3′,5′-phosphodiester backbones intact',
     ],
     correctIndex: 3,
     explanation:
@@ -299,11 +339,11 @@ export const QUIZ_QUESTIONS: QuizQuestion[] = [
       '5′-TCGGTA-3′',
       '5′-ATGGCT-3′',
       '5′-AUGGCU-3′',
-      '5′-TACCGA-3′ (identical orientation)',
+      '5′-TACCGA-3′',
     ],
     correctIndex: 1,
     explanation:
-      'Complementary DNA strands are antiparallel: a template running 3′-TACCGA-5′ pairs base-for-base from left to right with a nascent DNA strand running 5′-ATGGCT-3′ (T pairs with A, A with T, C with G, G with C). Option A reverses the complementary bases (3′→5′ written backward), and Option C uses RNA uracil (U).',
+      'Complementary DNA strands are antiparallel: a template running 3′-TACCGA-5′ pairs base-for-base from left to right with a nascent DNA strand running 5′-ATGGCT-3′ (T pairs with A, A with T, C with G, G with C). Option A reverses the complementary bases (3′→5′ written backward), Option C uses RNA uracil (U), and Option D copies the uncomplemented template sequence.',
     takeaway:
       'Always pair antiparallel strands position-by-position: 3′-TACCGA-5′ template yields 5′-ATGGCT-3′ DNA.',
   },
@@ -316,10 +356,10 @@ export const QUIZ_QUESTIONS: QuizQuestion[] = [
     prompt:
       'Why does incorporation of a 2′,3′-dideoxynucleoside triphosphate (ddNTP) in Sanger sequencing—or chain-terminating nucleoside analogs lacking a 3′-OH—immediately halt DNA polymerase elongation?',
     options: [
-      'The missing 2′-OH prevents dNTPs from forming Watson–Crick hydrogen bonds with the template',
-      'DNA polymerase reverses direction to 3′ → 5′ synthesis whenever the 3′-OH is absent',
-      'Chain extension requires nucleophilic attack by a free 3′-OH on the α-phosphate of the next incoming dNTP; without a 3′-OH, no new phosphodiester bond can form',
-      'Without a 3′-OH, the incoming pyrophosphate (PPᵢ) covalently blocks the 5′-phosphate of the template strand',
+      'Lacking a 2′-OH prevents incoming dNTPs from forming Watson–Crick hydrogen bonds with complementary template bases',
+      'DNA polymerase reverses to 3′ → 5′ synthesis whenever the growing primer terminus loses a free 3′-hydroxyl group',
+      'Elongation requires nucleophilic attack by a free 3′-OH on the incoming dNTP α-phosphate to form a phosphodiester bond',
+      'Without a 3′-OH, released inorganic pyrophosphate (PPᵢ) covalently blocks the 5′-phosphate of the opposing template',
     ],
     correctIndex: 2,
     explanation:
@@ -336,10 +376,10 @@ export const QUIZ_QUESTIONS: QuizQuestion[] = [
     prompt:
       'At an advancing replication fork, why must the lagging daughter strand be synthesized discontinuously as Okazaki fragments while the leading strand is synthesized continuously?',
     options: [
-      'The two template strands are antiparallel, yet DNA polymerase can only synthesize new DNA 5′ → 3′ (reading templates 3′ → 5′), forcing lagging synthesis to restart away from the advancing fork as new template is exposed',
-      'Lagging-strand DNA polymerase uniquely synthesizes DNA in the 3′ → 5′ direction and stalls each time helicase unwinds another helical turn',
-      'Leading-strand synthesis does not require an RNA primer because primase only recognizes the lagging template',
-      'Hydrogen bonds on the lagging strand re-anneal faster, cutting the newly synthesized strand into 150-nt pieces',
+      'Antiparallel templates force lagging synthesis to restart 5′ → 3′ away from the fork because polymerases only build 5′ → 3′',
+      'Lagging-strand DNA polymerases synthesize DNA in the 3′ → 5′ direction and stall whenever helicase unwinds another helical turn',
+      'Leading-strand synthesis needs no RNA primer because primase recognizes only the lagging template strand',
+      'Interstrand hydrogen bonds re-anneal rapidly behind the fork, nucleolytically cleaving nascent DNA into 150-nt segments',
     ],
     correctIndex: 0,
     explanation:
@@ -356,10 +396,10 @@ export const QUIZ_QUESTIONS: QuizQuestion[] = [
     prompt:
       'In a cellular mutant with severely reduced DNA ligase activity, Okazaki fragments undergo RNA primer removal and DNA gap filling normally, yet nascent lagging-strand DNA remains fragmented upon alkaline denaturation. Which chemical defect persists?',
     options: [
-      'Retention of ribonucleotide 2′-OH primers because DNA ligase is the enzyme that excises RNA primers',
-      'Failure of primase to initiate synthesis at the origin of replication',
-      'Inability to hydrolyze inorganic pyrophosphate (PPᵢ) during dNTP incorporation',
-      'Unsealed single-strand backbone nicks between adjacent 3′-OH and 5′-monophosphate termini because DNA ligase fails to form the final covalent 3′,5′-phosphodiester bond',
+      'Retention of unexcised ribonucleotide primers because DNA ligase performs 5′ → 3′ RNA primer hydrolysis',
+      'Failure of replicative primase to synthesize initiating RNA primers along the lagging-strand template',
+      'Inability of DNA polymerase to hydrolyze inorganic pyrophosphate (PPᵢ) during nucleotide extension',
+      'Unsealed single-strand backbone nicks between adjacent 3′-OH and 5′-PO₄⁻ ends in gap-filled DNA',
     ],
     correctIndex: 3,
     explanation:
@@ -378,10 +418,10 @@ export const QUIZ_QUESTIONS: QuizQuestion[] = [
     prompt:
       'Which statement accurately explains both the geometric origin of B-DNA’s major and minor grooves and the difference between cross-strand P–P separation and accessible groove width?',
     options: [
-      'Because purines are wider than pyrimidines, alternating purine-pyrimidine tracks create wide major grooves (~20 Å) on one strand and minor grooves (~3.4 Å) on the other',
-      'Cross-strand phosphorus-to-phosphorus (P–P) separation equals the outer helix diameter (~20 Å) across both grooves because phosphate atoms have zero van der Waals radius',
-      'Because the two glycosidic bonds of each base pair emerge on the same ~140° side rather than 180° apart, the major groove is wider (~17.5 Å P–P; ~11–12 Å VDW width) than the minor groove (~12.9 Å P–P; ~5–6 Å VDW width), within an ~20 Å overall helix diameter',
-      'The minor groove is wider in B-DNA (~17.5 Å) than the major groove (~12.9 Å), giving proteins easier access to thymine C5 methyl groups',
+      'Because bicyclic purines are wider than pyrimidines, purine tracts create ~20 Å major grooves and ~3.4 Å minor grooves',
+      'Cross-strand P–P separation equals the ~20 Å outer helix diameter across both grooves because phosphates have zero radius',
+      'Asymmetric ~140° glycosidic bonds make the major groove wider (~17.5 Å P–P; ~11–12 Å VDW) than the minor (~12.9 Å P–P; ~5–6 Å VDW)',
+      'The minor groove is wider in B-DNA (~17.5 Å P–P) than the major groove (~12.9 Å P–P), exposing thymine C5 methyl groups',
     ],
     correctIndex: 2,
     explanation:
@@ -398,10 +438,10 @@ export const QUIZ_QUESTIONS: QuizQuestion[] = [
     prompt:
       'A transcription factor inserts an α-helix into the major groove to distinguish all four Watson–Crick base-pair orientations (A–T, T–A, G–C, C–G). Using the 4-position major-groove code (A = acceptor, D = donor, M = thymine C5–CH₃, H = cytosine C5–H), which assignment is correct?',
     options: [
-      'A–T displays A-A-D-H and T–A displays A-D-A-M because both use a thymine C5-methyl group at position 1',
-      'A–T displays A-D-A-M and G–C displays A-A-D-H, whereas reversing the strands flips each pattern symmetrically (T–A = M-A-D-A; C–G = H-D-A-A)',
-      'G–C and C–G share the identical code A-D-A-H in the major groove and can only be distinguished in the minor groove',
-      'M represents the guanine N7 methyl donor, while H represents an adenine C2 hydroxyl group',
+      'A–T displays A-A-D-H and T–A displays A-D-A-M because both expose a thymine C5-methyl group at position 1',
+      'A–T is A-D-A-M and G–C is A-A-D-H, while strand reversal flips each code symmetrically (T–A = M-A-D-A; C–G = H-D-A-A)',
+      'G–C and C–G display the identical A-D-A-H pattern across the major groove and require minor-groove readout to tell apart',
+      'Position M represents a guanine N7 methyl donor, whereas position H represents an adenine C2 exocyclic hydroxyl group',
     ],
     correctIndex: 1,
     explanation:
@@ -418,10 +458,10 @@ export const QUIZ_QUESTIONS: QuizQuestion[] = [
     prompt:
       'Although the minor groove cannot reliably distinguish A–T from T–A by base-edge functional groups alone, it still plays an essential role in protein and small-molecule binding. Which combination accurately describes minor-groove recognition?',
     options: [
-      'It is completely devoid of hydrogen-bond donors or acceptors and binds proteins exclusively through hydrophobic thymine C5-methyl pockets',
-      'It exposes the 4-position A-D-A-M code in reverse order so zinc fingers bind A–T and T–A selectively there',
-      'It is wider than the major groove in AT-rich tracts, allowing unmodified α-helices to dock flatly without bending DNA',
-      'It distinguishes G≡C from A=T via guanine’s protruding C2-amino (N2–H) donor and combines hydrogen-bond acceptors (N3/O2) with local groove narrowing, DNA bending, and strong negative electrostatic potential',
+      'It lacks any hydrogen-bond donors or acceptors and engages proteins exclusively via hydrophobic thymine C5-methyl pockets',
+      'It displays the inverted 4-position A-D-A-M recognition array so zinc fingers distinguish A–T from T–A directly there',
+      'It widens beyond the major groove across AT-rich tracts, letting α-helices dock flatly without inducing any DNA backbone bending',
+      'It senses G≡C via guanine’s C2–NH₂ donor and pairs N3/O2 acceptors with groove narrowing, bending, and negative potential',
     ],
     correctIndex: 3,
     explanation:
@@ -438,10 +478,10 @@ export const QUIZ_QUESTIONS: QuizQuestion[] = [
     prompt:
       'In mammalian CpG islands, DNA methyltransferases convert cytosine to 5-methylcytosine by adding a –CH₃ group to cytosine C5. How does this epigenetic modification alter major-groove recognition without disrupting Watson–Crick base pairing?',
     options: [
-      'It replaces cytosine’s nonpolar C5–H (position H in the major groove) with a bulky hydrophobic –CH₃ group facing the major groove, altering transcription factor binding while leaving N4, N3, and O2 Watson–Crick pairing intact',
-      'It removes the guanine C2–NH₂ donor in the minor groove, converting G≡C into a two-hydrogen-bond pair',
-      'It switches cytosine’s glycosidic attachment from N1 to N9, flipping the duplex into a left-handed helix at every methylated base',
-      'It blocks covalent 3′,5′-phosphodiester bond formation during semiconservative replication',
+      'Adds a hydrophobic –CH₃ at major-groove position H (cytosine C5), altering factor readout while keeping G≡C pairing intact',
+      'Removes guanine’s exocyclic C2–NH₂ hydrogen donor inside the minor groove, converting methylated G≡C pairs to two H-bonds',
+      'Switches cytosine’s glycosidic bond from N1 to N9, forcing every methylated CpG step permanently into left-handed Z-DNA',
+      'Crosslinks adjacent cytosine C5 carbons across strands, blocking covalent 3′,5′-phosphodiester bond synthesis during S phase',
     ],
     correctIndex: 0,
     explanation:
@@ -460,10 +500,10 @@ export const QUIZ_QUESTIONS: QuizQuestion[] = [
     prompt:
       'Why do double-stranded RNA duplexes and RNA–DNA hybrids (such as those formed inside RNA polymerase active sites or R-loops) adopt an A-form conformation (~11 bp/turn, ~2.6 Å rise) rather than canonical B-DNA (~10.5 bp/turn, ~3.4 Å rise)?',
     options: [
-      'Uracil lacks a C5 methyl group, forcing the helix to reverse handedness into a left-handed zig-zag conformation',
-      'The ribose 2′-OH group sterically clashes in B-form C2′-endo geometry and favors C3′-endo sugar pucker, yielding a shorter, wider right-handed A-form helix with tilted base pairs',
-      'A-form RNA duplexes adopt a C2′-endo sugar pucker that widens the major groove into a flat outer ribbon',
-      'Dehydration of ribonucleotides cleaves the O4′ ether oxygen, increasing the axial rise from ~3.4 Å to ~3.7 Å',
+      'Uracil lacks a C5 methyl substituent, forcing the helix to invert handedness into a tight left-handed zigzag conformation',
+      'Ribose 2′-OH favors C3′-endo pucker over B-DNA C2′-endo, yielding a shorter, wider right-handed A-form helix',
+      'A-form RNA–DNA hybrids lock into C2′-endo sugar pucker, flattening the major groove outward',
+      'Hydration loss cleaves the furanose O4′ ether oxygen, stretching axial base-pair rise from ~2.6 Å up to ~3.7 Å',
     ],
     correctIndex: 1,
     explanation:
@@ -480,10 +520,10 @@ export const QUIZ_QUESTIONS: QuizQuestion[] = [
     prompt:
       'Which combination of sequence composition, mechanical environment, and helical parameters characterizes Z-DNA?',
     options: [
-      'AT-rich homopolymer tracts under hydrated physiological conditions, forming a wide right-handed helix (~11 bp/turn, ~2.6 Å rise) with a deep major groove',
-      'Random-sequence genomic DNA in low salt, forming a left-handed helix (~10.5 bp/turn, ~3.4 Å rise) with two symmetrically wide grooves',
-      'Alternating CG repeats locked permanently by covalent crosslinks between cytosine C5 and phosphate oxygens',
-      'Alternating purine–pyrimidine repeats (especially CpG/GC repeats) stabilized by negative supercoiling or high ionic strength, forming a slimmer left-handed helix (~12 bp/turn, ~3.7 Å rise, ~44 Å pitch) with a zigzag phosphate backbone',
+      'AT-rich homopolymer tracts in hydrated physiological buffer forming a wide right-handed helix (~11 bp/turn, ~2.6 Å rise)',
+      'Random-sequence genomic DNA in low salt forming a left-handed helix (~10.5 bp/turn, ~3.4 Å rise) with equal grooves',
+      'Alternating GC repeats permanently stabilized by covalent crosslinks joining cytosine C5 to backbone phosphate oxygens',
+      'Alternating CG repeats under high salt or negative supercoiling (~12 bp/turn, ~3.7 Å rise, left-handed zigzag)',
     ],
     correctIndex: 3,
     explanation:
@@ -500,10 +540,10 @@ export const QUIZ_QUESTIONS: QuizQuestion[] = [
     prompt:
       'Which statement best captures the biological relationship among B-DNA, A-DNA, and Z-DNA within cellular genomes?',
     options: [
-      'They are three chemically distinct nucleic acid polymers synthesized by separate DNA polymerases during S phase',
-      'Z-DNA is permanently locked once formed in eukaryotes and cannot revert to B-DNA even after topoisomerase relaxation',
-      'They represent reversible conformational states of the same DNA duplex that interconvert locally in response to hydration, ionic strength, negative supercoiling, RNA hybridization, or protein binding',
-      'A-DNA is the dominant bulk conformation of hydrated chromatin chromosomes, whereas B-DNA occurs only in dehydrated crystal fibers',
+      'Three chemically separate polymers built by distinct replicative DNA polymerases during nuclear S phase',
+      'Permanent genomic conformers; once Z-DNA forms under supercoiling, it cannot revert back to B-DNA',
+      'Reversible conformations of one duplex tuned by hydration, salt, supercoiling, or protein binding',
+      'A-DNA predominates in hydrated chromatin chromosomes, while B-DNA occurs mainly in dried crystals',
     ],
     correctIndex: 2,
     explanation:
@@ -520,10 +560,10 @@ export const QUIZ_QUESTIONS: QuizQuestion[] = [
     prompt:
       'A biochemist studies two synthetic 24-bp DNA duplexes in solution: Duplex X is 5′-(CG)₁₂-3′ and Duplex Y is a balanced mixed-sequence fragment. Raising NaCl to 4 M inverts the circular dichroism spectrum of Duplex X (indicating a right-to-left handedness switch), whereas lowering relative humidity with ethanol shifts Duplex Y to a shorter, wider right-handed conformation. Which transitions occurred?',
     options: [
-      'Duplex X transitioned from B-DNA to left-handed Z-DNA (~12 bp/turn, zigzag backbone), while Duplex Y transitioned from B-DNA to shorter, wider right-handed A-DNA (~11 bp/turn, ~2.6 Å rise)',
-      'Duplex X transitioned from B-DNA to A-DNA (~11 bp/turn), while Duplex Y transitioned to left-handed Z-DNA (~44 Å pitch)',
-      'Both duplexes converted into single-stranded random coils because high salt and dehydration break all Watson–Crick hydrogen bonds',
-      'Duplex X shifted to right-handed B-DNA (~35.7 Å pitch) while Duplex Y converted into a left-handed triple helix',
+      'Duplex X shifted B → left-handed Z-DNA (~12 bp/turn); Duplex Y shifted B → right-handed A-DNA (~11 bp/turn, ~2.6 Å rise)',
+      'Duplex X shifted B → right-handed A-DNA (~11 bp/turn); Duplex Y shifted B → left-handed Z-DNA (~44 Å helical pitch)',
+      'Both duplexes melted into single-stranded coils because high salt and ethanol cleave Watson–Crick hydrogen bonds',
+      'Duplex X stabilized canonical right-handed B-DNA (~35.7 Å pitch); Duplex Y converted to a left-handed triple helix',
     ],
     correctIndex: 0,
     explanation:
@@ -547,15 +587,25 @@ export function evaluateQuizPerformance(
   const totalQuestions = questions.length;
   let answeredCount = 0;
   let correctCount = 0;
+  let incorrectCount = 0;
+  let skippedCount = 0;
+  const incorrectQuestionIds: string[] = [];
+  const skippedQuestionIds: string[] = [];
   const missedQuestionIds: string[] = [];
 
   const topicMap = new Map<
     QuizTopicId,
-    { total: number; answered: number; correct: number }
+    { total: number; answered: number; correct: number; incorrect: number; skipped: number }
   >();
 
   for (const q of questions) {
-    const bucket = topicMap.get(q.topicId) ?? { total: 0, answered: 0, correct: 0 };
+    const bucket = topicMap.get(q.topicId) ?? {
+      total: 0,
+      answered: 0,
+      correct: 0,
+      incorrect: 0,
+      skipped: 0,
+    };
     bucket.total += 1;
 
     const chosen = answers[q.id];
@@ -566,16 +616,21 @@ export function evaluateQuizPerformance(
         correctCount += 1;
         bucket.correct += 1;
       } else {
+        incorrectCount += 1;
+        bucket.incorrect += 1;
+        incorrectQuestionIds.push(q.id);
         missedQuestionIds.push(q.id);
       }
     } else {
+      skippedCount += 1;
+      bucket.skipped += 1;
+      skippedQuestionIds.push(q.id);
       missedQuestionIds.push(q.id);
     }
 
     topicMap.set(q.topicId, bucket);
   }
 
-  const incorrectCount = answeredCount - correctCount;
   const percentScore =
     totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100) : 0;
 
@@ -592,12 +647,12 @@ export function evaluateQuizPerformance(
     tier = 'proficient';
     tierLabel = 'Solid Understanding';
     feedbackSummary =
-      'Strong grasp of core DNA principles. Review any missed topics in the explorer tabs to sharpen quantitative and mechanistic edge cases.';
+      'Strong grasp of core DNA principles. Review any incorrect or skipped topics in the explorer tabs to sharpen quantitative and mechanistic edge cases.';
   } else if (percentScore >= 50) {
     tier = 'developing';
     tierLabel = 'Developing Fluency';
     feedbackSummary =
-      'Foundational concepts are emerging. Revisit the lower-scoring topic modules and compare explanations alongside the 3D helix model.';
+      'Foundational concepts are emerging. Revisit lower-scoring topic modules, address any skipped questions, and compare explanations alongside the 3D helix model.';
   } else {
     tier = 'review';
     tierLabel = 'Focused Review Recommended';
@@ -616,6 +671,8 @@ export function evaluateQuizPerformance(
       total: stats.total,
       answered: stats.answered,
       correct: stats.correct,
+      incorrect: stats.incorrect,
+      skipped: stats.skipped,
       percent: stats.total > 0 ? Math.round((stats.correct / stats.total) * 100) : 0,
     };
   });
@@ -625,11 +682,229 @@ export function evaluateQuizPerformance(
     answeredCount,
     correctCount,
     incorrectCount,
+    skippedCount,
     percentScore,
     tier,
     tierLabel,
     feedbackSummary,
+    incorrectQuestionIds,
+    skippedQuestionIds,
     missedQuestionIds,
     topicBreakdown,
+  };
+}
+
+export function createInitialQuizAttemptState(): QuizAttemptState {
+  return {
+    stage: 'intro',
+    savedStage: 'question',
+    activeScope: null,
+    currentIndex: 0,
+    answers: {},
+    reviewMissedOnly: false,
+    pendingResetConfirm: false,
+    pendingScopeSwitch: null,
+  };
+}
+
+export function hasSavedQuizProgress(state: QuizAttemptState): boolean {
+  if (state.activeScope === null) return false;
+  return (
+    Object.keys(state.answers).length > 0 ||
+    state.currentIndex > 0 ||
+    state.savedStage === 'results'
+  );
+}
+
+export function navigateToTopicsPreservingAttempt(state: QuizAttemptState): QuizAttemptState {
+  return {
+    ...state,
+    stage: 'intro',
+    pendingResetConfirm: false,
+    pendingScopeSwitch: null,
+  };
+}
+
+export function continueQuizAttempt(state: QuizAttemptState): QuizAttemptState {
+  if (state.activeScope === null) return state;
+  return {
+    ...state,
+    stage: state.savedStage,
+    pendingResetConfirm: false,
+    pendingScopeSwitch: null,
+  };
+}
+
+export function requestStartOrSwitchQuizScope(
+  state: QuizAttemptState,
+  targetScope: QuizScope,
+): QuizAttemptState {
+  if (state.activeScope === targetScope) {
+    return continueQuizAttempt(state);
+  }
+  if (state.activeScope !== null && Object.keys(state.answers).length > 0) {
+    return {
+      ...state,
+      pendingScopeSwitch: targetScope,
+      pendingResetConfirm: false,
+    };
+  }
+  return {
+    stage: 'question',
+    savedStage: 'question',
+    activeScope: targetScope,
+    currentIndex: 0,
+    answers: {},
+    reviewMissedOnly: false,
+    pendingResetConfirm: false,
+    pendingScopeSwitch: null,
+  };
+}
+
+export function requestResetQuizAttempt(state: QuizAttemptState): QuizAttemptState {
+  if (Object.keys(state.answers).length > 0 || state.savedStage === 'results') {
+    return {
+      ...state,
+      pendingResetConfirm: true,
+      pendingScopeSwitch: null,
+    };
+  }
+  return confirmResetQuizAttempt(state);
+}
+
+export function confirmResetQuizAttempt(
+  state: QuizAttemptState,
+  overrideScope?: QuizScope,
+): QuizAttemptState {
+  const nextScope = overrideScope ?? state.pendingScopeSwitch ?? state.activeScope ?? 'all';
+  return {
+    stage: 'question',
+    savedStage: 'question',
+    activeScope: nextScope,
+    currentIndex: 0,
+    answers: {},
+    reviewMissedOnly: false,
+    pendingResetConfirm: false,
+    pendingScopeSwitch: null,
+  };
+}
+
+export function cancelQuizConfirmation(state: QuizAttemptState): QuizAttemptState {
+  return {
+    ...state,
+    pendingResetConfirm: false,
+    pendingScopeSwitch: null,
+  };
+}
+
+export function selectQuizOption(
+  state: QuizAttemptState,
+  questionId: string,
+  optionIndex: number,
+): QuizAttemptState {
+  if (typeof state.answers[questionId] === 'number') {
+    return state;
+  }
+  return {
+    ...state,
+    answers: { ...state.answers, [questionId]: optionIndex },
+    pendingResetConfirm: false,
+    pendingScopeSwitch: null,
+  };
+}
+
+export function setQuizQuestionIndex(
+  state: QuizAttemptState,
+  nextIndex: number,
+  totalQuestions: number,
+): QuizAttemptState {
+  const clamped = Math.max(0, Math.min(Math.max(0, totalQuestions - 1), nextIndex));
+  return {
+    ...state,
+    stage: 'question',
+    savedStage: 'question',
+    currentIndex: clamped,
+    pendingResetConfirm: false,
+    pendingScopeSwitch: null,
+  };
+}
+
+export function finishQuizToResults(state: QuizAttemptState): QuizAttemptState {
+  return {
+    ...state,
+    stage: 'results',
+    savedStage: 'results',
+    pendingResetConfirm: false,
+    pendingScopeSwitch: null,
+  };
+}
+
+export function auditQuizOptionLengths(
+  questions: readonly QuizQuestion[] = QUIZ_QUESTIONS,
+): QuizOptionLengthAudit {
+  const positionCounts: [number, number, number, number] = [0, 0, 0, 0];
+  const rankCountsFromLongest: [number, number, number, number] = [0, 0, 0, 0];
+  let correctLongestCount = 0;
+  let correctTiedOrStrictLongestCount = 0;
+  let correctShortestCount = 0;
+  let correctLenSum = 0;
+  let distractorLenSum = 0;
+  let distractorCount = 0;
+
+  const perQuestion = questions.map((q) => {
+    positionCounts[q.correctIndex] += 1;
+    const optionLengths = q.options.map((opt) => opt.trim().length) as [
+      number,
+      number,
+      number,
+      number,
+    ];
+    const correctLength = optionLengths[q.correctIndex];
+    const maxLength = Math.max(...optionLengths);
+    const minLength = Math.min(...optionLengths);
+
+    const strictlyLongerCount = optionLengths.filter((len) => len > correctLength).length;
+    const tiedAtMaxCount = optionLengths.filter((len) => len === maxLength).length;
+    const isStrictLongest = correctLength === maxLength && tiedAtMaxCount === 1;
+    const rankFromLongest = (strictlyLongerCount + 1) as 1 | 2 | 3 | 4;
+
+    rankCountsFromLongest[rankFromLongest - 1] += 1;
+    if (isStrictLongest) correctLongestCount += 1;
+    if (correctLength === maxLength) correctTiedOrStrictLongestCount += 1;
+    if (correctLength === minLength) correctShortestCount += 1;
+
+    correctLenSum += correctLength;
+    optionLengths.forEach((len, idx) => {
+      if (idx !== q.correctIndex) {
+        distractorLenSum += len;
+        distractorCount += 1;
+      }
+    });
+
+    return {
+      id: q.id,
+      number: q.number,
+      correctIndex: q.correctIndex,
+      optionLengths,
+      correctLength,
+      maxLength,
+      minLength,
+      rankFromLongest,
+      isStrictLongest,
+    };
+  });
+
+  return {
+    totalQuestions: questions.length,
+    positionCounts,
+    correctLongestCount,
+    correctTiedOrStrictLongestCount,
+    correctShortestCount,
+    rankCountsFromLongest,
+    meanCorrectLength:
+      questions.length > 0 ? Number((correctLenSum / questions.length).toFixed(1)) : 0,
+    meanDistractorLength:
+      distractorCount > 0 ? Number((distractorLenSum / distractorCount).toFixed(1)) : 0,
+    perQuestion,
   };
 }

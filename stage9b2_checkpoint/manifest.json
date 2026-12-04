@@ -1,0 +1,58 @@
+{
+  "stage": "Stage 9B-2 — Assessment Quality & Learning Integrity",
+  "createdAt": "2026-12-04T04:28:40-08:00",
+  "baselineCheckpoint": "stage9b1b_checkpoint (38/38 OK pre-edit)",
+  "baselineNote": "Built directly on the verified Stage 9B-1B workspace and stage9b1b_checkpoint (38/38 checksums verified pre-edit).",
+  "trackedFileCount": 38,
+  "checksumFile": "stage9b2_checkpoint/checksums.sha256",
+  "tests": {
+    "command": "npx --yes tsx --test src/dna/*.test.ts",
+    "total": 66,
+    "passed": 66,
+    "failed": 0
+  },
+  "optionLengthAudit": {
+    "totalQuestions": 20,
+    "positionCounts": [5, 5, 5, 5],
+    "beforeCorrectLongestCount": 18,
+    "afterCorrectStrictLongestCount": 3,
+    "afterCorrectTiedOrStrictLongestCount": 4,
+    "afterCorrectShortestCount": 7,
+    "rankCountsFromLongest": [4, 6, 5, 5],
+    "meanCorrectLength": 104.8,
+    "meanDistractorLength": 105.6
+  },
+  "preservedFilesSha256": {
+    "src/dna/DnaHelixScene.ts": "c02e7f8dbcea2c2cf28d039494f3bdc977fef26718257038fe4540b7d39f54ac",
+    "src/dna/materials.ts": "4157c32f5bd6f73e1464a03e288137161e07756a38bcbd7a4359a582a195a009",
+    "src/dna/chemistry.ts": "4875794096edb249a893d6189233b68b39421697a71127086b8d9b377a124948",
+    "src/dna/basePairEducation.ts": "daaf390e2a0e13bf3efe47a636fb020c03a116aa26f806f0780e797cdfda2114",
+    "src/dna/sugarBackboneEducation.ts": "7e00df90ca1ff0f7f2e02fcd2adbb3fe40ad9ec0e1c233c8398d4e83d2926fb2",
+    "src/dna/replicationEducation.ts": "782891006180047829c91281fd62998d8ef2bb53d84c1422f9d71c3727eb208b",
+    "src/dna/grooveEducation.ts": "44d930d1f4cf572d827b9cab347716a474a021f1e04afdfadeda75df8c740851",
+    "src/dna/keyboardAccessibility.ts": "d48b906bbb491084e808b206ee35c8457fd879c2ee0d333637b41ccbcd412a58",
+    "src/dna/uiRefinement.ts": "2e07c01a0aa84ffe5528435ce00a98f86692b2fe994c88a7600a4d5e2584269b"
+  },
+  "modifiedFiles": {
+    "src/dna/quizAssessment.ts": {
+      "preEditSha256": "510dec8411b2cc174e5bdb0cc749c01acadcd2047e486ff6e48fb0b98ffec910",
+      "postEditSha256": "4accb50df58c47a9c90546e94e22019069170fd19f2a0699e753a99fc16c61b5"
+    },
+    "src/dna/quizAssessment.test.ts": {
+      "preEditSha256": "ef7188898cba669255bcea936ddce15e7eaf8adc15d0db3e9cc60bcf8c1a5d6c",
+      "postEditSha256": "f3358074d7c1a73555223c3c4cec9359e7f332a9fbb23799a1dc1147304beeba"
+    },
+    "src/components/QuizAssessmentPanel.tsx": {
+      "preEditSha256": "e328edac0d8b01f0d4e66f21dc700832f8b7c29b583c2436384924b1a21b2b84",
+      "postEditSha256": "88235c99fd5864da367aea6f979b0a49c1b9d79162c17bb4cc8d9b1a63eb7575"
+    },
+    "src/components/MbbsInspectorDrawer.tsx": {
+      "preEditSha256": "0becc669947939263263c46b0ae59646619f06014a45b83709fe7f2a4865918d",
+      "postEditSha256": "804f081c198f6bfacc2d6addd2d6ba1b64202b4721e1f9b6a20d75ee6ae62e95"
+    },
+    "src/App.tsx": {
+      "preEditSha256": "419b94c3f2678ea0ce38ae155b2915659d51407aea1d35dc975b711f62ddb0d7",
+      "postEditSha256": "182869e0ad2e67b20f94ab16f98e142c2fb7d9c99a629294b78e8e380d04616b"
+    }
+  }
+}

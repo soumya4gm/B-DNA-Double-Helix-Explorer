@@ -21,6 +21,10 @@ import {
   shouldHandleGlobalSpaceShortcut,
   type ExplorerViewId,
 } from './dna/keyboardAccessibility';
+import {
+  createInitialQuizAttemptState,
+  type QuizAttemptState,
+} from './dna/quizAssessment';
 
 const DEFAULT_LAYERS: LayerVisibility = {
   ribbons: true,
@@ -58,6 +62,9 @@ export default function App() {
     }
     return false;
   });
+  const [quizAttempt, setQuizAttempt] = useState<QuizAttemptState>(() =>
+    createInitialQuizAttemptState(),
+  );
 
   const handleOpenInspector = useCallback((bpIndex?: number, requestedView?: ExplorerViewId) => {
     const openedForBasePair = typeof bpIndex === 'number';
@@ -248,6 +255,8 @@ export default function App() {
           onInspectPhosphodiester={handleSelectPhosphodiester}
           onClose={() => setInspectorOpen(false)}
           dockCollapsed={dockCollapsed}
+          quizAttempt={quizAttempt}
+          onChangeQuizAttempt={setQuizAttempt}
         />
       )}
 

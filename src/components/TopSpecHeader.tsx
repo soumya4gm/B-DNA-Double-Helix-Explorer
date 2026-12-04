@@ -1,3 +1,4 @@
+import { ArrowRight, Layers } from 'lucide-react';
 import {
   BASE_METADATA,
   COMPLEMENTARY_BASE,
@@ -5,8 +6,6 @@ import {
   type GeneLocus,
 } from '../dna/chemistry';
 import {
-  EXPLORER_DISCOVERABILITY_MODULES,
-  EXPLORER_INTRO_TEXT,
   formatInspectBasePairLabel,
   getInspectToggleLabel,
 } from '../dna/uiRefinement';
@@ -32,12 +31,11 @@ export function TopSpecHeader({
   const metaB = BASE_METADATA[strandBBase];
   const hBondSymbol = metaA.hBonds === 3 ? '≡' : '=';
   const currentBpNumber = selectedBpIndex + 1;
-  const moduleListText = EXPLORER_DISCOVERABILITY_MODULES.map((m) => m.label).join(' · ');
 
   return (
     <header
-      className={`pointer-events-none fixed top-0 left-0 right-0 z-10 flex flex-col gap-1 sm:gap-1.5 bg-gradient-to-b from-[#071426] via-[#071426]/94 sm:from-[#071426]/92 sm:via-[#071426]/65 to-transparent px-3.5 pt-[max(0.65rem,env(safe-area-inset-top))] sm:px-7 sm:pt-5 ${
-        overlayOpen ? 'pb-2 sm:pb-5' : 'pb-3 sm:pb-6'
+      className={`pointer-events-none fixed top-0 left-0 right-0 z-10 flex flex-col gap-1 sm:gap-1.5 bg-gradient-to-b from-[#071426] via-[#071426]/94 sm:from-[#071426]/92 sm:via-[#071426]/65 to-transparent px-3.5 pt-[max(0.65rem,env(safe-area-inset-top))] sm:px-7 sm:pt-3.5 ${
+        overlayOpen ? 'bg-[#071426]/96 sm:bg-transparent pb-2 sm:pb-2.5' : 'pb-3 sm:pb-3.5'
       }`}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-1 sm:gap-y-2">
@@ -125,28 +123,6 @@ export function TopSpecHeader({
         </div>
       </div>
 
-      {/* Concise first-time discoverability line & DNA Learning Explorer entry (collapses on mobile when modal is open to maximize reading space) */}
-      <div
-        data-testid="explorer-discoverability-bar"
-        className={`pointer-events-auto max-w-4xl flex-wrap items-center gap-x-2.5 gap-y-1 text-[10.5px] sm:text-[11px] leading-snug text-slate-300 ${
-          overlayOpen ? 'hidden sm:flex' : 'flex'
-        }`}
-      >
-        <span className="text-slate-300/95">
-          {EXPLORER_INTRO_TEXT}{' '}
-          <span className="text-slate-400">Modules: {moduleListText}.</span>
-        </span>
-        <button
-          type="button"
-          data-testid="header-open-explorer-button"
-          aria-expanded={inspectorOpen}
-          onClick={onToggleInspector}
-          className="inline-flex min-h-[44px] sm:min-h-0 items-center rounded-md border border-[#56D9F0]/45 bg-[#071426]/92 px-2.5 py-1 sm:py-0.5 text-[11px] font-medium text-[#7CE4F5] hover:bg-[#56D9F0]/18 hover:text-white transition-colors whitespace-nowrap shrink-0 select-none focus-visible:outline-2 focus-visible:outline-[#56D9F0]"
-        >
-          {inspectorOpen ? 'Close Explorer' : 'Open DNA Learning Explorer'}
-        </button>
-      </div>
-
       {/* Compact high-contrast mobile color key (hidden when modal overlay covers mobile screen) */}
       {!overlayOpen && (
         <div
@@ -184,7 +160,7 @@ export function TopSpecHeader({
         </div>
       )}
 
-      {/* Desktop/Tablet color key constrained cleanly above explorer panel */}
+      {/* Desktop/Tablet color key constrained cleanly above explorer CTA and panel */}
       <div className="hidden md:flex max-w-3xl flex-wrap items-center gap-x-3.5 gap-y-1 text-[11px] text-slate-300">
         <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
           <span className="inline-block h-2 w-2 rounded-full bg-amber-400" aria-hidden="true" />
@@ -214,6 +190,35 @@ export function TopSpecHeader({
           <span className="inline-block h-2 w-2 rounded-full bg-cyan-300" aria-hidden="true" />
           H-Bonds
         </span>
+      </div>
+
+      {/* DNA Learning Explorer entry positioned below the complete molecular legend (collapses on mobile when modal is open to maximize reading space) */}
+      <div
+        data-testid="explorer-discoverability-bar"
+        className={`pointer-events-auto mt-0.5 items-center ${
+          overlayOpen ? 'hidden sm:flex' : 'flex'
+        }`}
+      >
+        <button
+          type="button"
+          data-testid="header-open-explorer-button"
+          aria-expanded={inspectorOpen}
+          onClick={onToggleInspector}
+          className={`group my-0.5 sm:my-0 inline-flex w-full sm:w-auto min-h-[46px] sm:min-h-[40px] items-center justify-between sm:justify-center gap-2.5 rounded-xl sm:rounded-lg border px-4 sm:px-5 py-2.5 sm:py-2 text-[15px] sm:text-[14.5px] leading-tight font-semibold tracking-[0.01em] text-white transition-all whitespace-nowrap shrink-0 select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#67E8F9] focus-visible:ring-offset-2 focus-visible:ring-offset-[#071426] ${
+            inspectorOpen
+              ? 'border-[#67E8F9]/75 bg-[#155E75] shadow-[0_2px_14px_rgba(34,211,238,0.28)] hover:bg-[#0E7490] hover:border-[#A5F3FC] active:bg-[#164E63] active:scale-[0.99]'
+              : 'border-[#67E8F9]/60 bg-[#0E7490] shadow-[0_4px_18px_rgba(6,182,212,0.34)] hover:bg-[#0891B2] hover:border-[#A5F3FC]/85 hover:shadow-[0_6px_22px_rgba(34,211,238,0.42)] active:bg-[#155E75] active:scale-[0.985]'
+          }`}
+        >
+          <Layers className="h-4 w-4 shrink-0 text-white/95" aria-hidden="true" />
+          <span className="flex-1 text-center sm:flex-initial">
+            {inspectorOpen ? 'Close Explorer' : 'Open DNA Learning Explorer'}
+          </span>
+          <ArrowRight
+            className="h-4 w-4 shrink-0 text-white/90 transition-transform group-hover:translate-x-0.5"
+            aria-hidden="true"
+          />
+        </button>
       </div>
     </header>
   );
